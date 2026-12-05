@@ -1,8 +1,4 @@
-
-import {
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { CreateApplicationDto } from './dto/create-application.dto';
@@ -24,9 +20,7 @@ export class ApplicationsService {
     });
 
     if (!server) {
-      throw new NotFoundException(
-        `Server with ID ${dto.serverId} not found`,
-      );
+      throw new NotFoundException(`Server with ID ${dto.serverId} not found`);
     }
 
     return this.prisma.application.create({
@@ -100,9 +94,7 @@ export class ApplicationsService {
     });
 
     if (!application) {
-      throw new NotFoundException(
-        `Application with ID ${id} not found`,
-      );
+      throw new NotFoundException(`Application with ID ${id} not found`);
     }
 
     return application;
@@ -118,9 +110,7 @@ export class ApplicationsService {
         id,
       },
       data: {
-        ...(dto.version !== undefined
-          ? { version: dto.version }
-          : {}),
+        ...(dto.version !== undefined ? { version: dto.version } : {}),
 
         ...(dto.status !== undefined
           ? { status: dto.status as AppStatus }

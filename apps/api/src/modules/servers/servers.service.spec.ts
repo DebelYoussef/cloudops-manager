@@ -3,6 +3,7 @@ import { ServersService } from './servers.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { QueryServerDto } from './dto/query-server.dto';
+import { ServerStatus } from '../../generated/prisma/enums';
 
 describe('ServersService', () => {
   let service: ServersService;
@@ -46,7 +47,7 @@ describe('ServersService', () => {
         ramGb: 8,
         storageGb: 100,
         ipAddress: '192.168.1.10',
-        status: 'ONLINE',
+        status: ServerStatus.ONLINE,
         environmentId: 'env-1',
       };
 
@@ -113,6 +114,37 @@ describe('ServersService', () => {
       await expect(service.findOne('unknown')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('update', () => {
+    it('should update an existing server', async () => {
+      const server = { id: 'server-1', name: 'Updated Server' };
+      prismaMock.server.findUnique.mockResolvedValue({ id: 'server-1' });
+      prismaMock.server.update.mockResolvedValue(server);
+
+      await expect(
+        service.update('server-1', { name: 'Updated Server' }),
+      ).resolves.toEqual(server);
+      expect(prismaMock.server.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'server-1' },
+          data: { name: 'Updated Server' },
+        }),
+      );
+    });
+  });
+
+  describe('remove', () => {
+    it('should remove an existing server', async () => {
+      const server = { id: 'server-1', name: 'Test Server' };
+      prismaMock.server.findUnique.mockResolvedValue({ id: 'server-1' });
+      prismaMock.server.delete.mockResolvedValue(server);
+
+      await expect(service.remove('server-1')).resolves.toEqual(server);
+      expect(prismaMock.server.delete).toHaveBeenCalledWith({
+        where: { id: 'server-1' },
+      });
     });
   });
 });
