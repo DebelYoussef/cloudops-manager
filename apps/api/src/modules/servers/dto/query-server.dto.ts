@@ -1,6 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+import { ServerStatus } from '../../../generated/prisma/enums';
+
 export class QueryServerDto {
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
@@ -32,10 +42,10 @@ export class QueryServerDto {
   @IsString()
   region?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ enum: ServerStatus })
   @IsOptional()
-  @IsString()
-  status?: string;
+  @IsEnum(ServerStatus)
+  status?: ServerStatus;
 
   @ApiPropertyOptional()
   @IsOptional()

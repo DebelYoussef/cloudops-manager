@@ -59,9 +59,7 @@ export class ServersService {
       }),
       ...(provider && { provider }),
       ...(region && { region }),
-      ...(status && {
-        status: status as Prisma.ServerWhereInput['status'],
-      }),
+      ...(status && { status }),
       ...(environmentId && { environmentId }),
     };
 
