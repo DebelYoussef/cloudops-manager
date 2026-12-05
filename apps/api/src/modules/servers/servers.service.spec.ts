@@ -3,6 +3,7 @@ import { ServersService } from './servers.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { QueryServerDto } from './dto/query-server.dto';
+import { ServerStatus } from '../../generated/prisma/enums';
 
 describe('ServersService', () => {
   let service: ServersService;
@@ -46,7 +47,7 @@ describe('ServersService', () => {
         ramGb: 8,
         storageGb: 100,
         ipAddress: '192.168.1.10',
-        status: 'ONLINE',
+        status: ServerStatus.ONLINE,
         environmentId: 'env-1',
       };
 

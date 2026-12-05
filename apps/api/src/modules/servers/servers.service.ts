@@ -29,7 +29,7 @@ export class ServersService {
       ramGb: dto.ramGb,
       storageGb: dto.storageGb,
       ipAddress: dto.ipAddress,
-      status: dto.status as Prisma.ServerUncheckedCreateInput['status'],
+      status: dto.status,
       environmentId: dto.environmentId,
     };
 
@@ -127,7 +127,7 @@ export class ServersService {
       ...(dto.storageGb !== undefined && { storageGb: dto.storageGb }),
       ...(dto.ipAddress !== undefined && { ipAddress: dto.ipAddress }),
       ...(dto.status !== undefined && {
-        status: dto.status as Prisma.ServerUncheckedUpdateInput['status'],
+        status: dto.status,
       }),
       ...(dto.environmentId !== undefined && {
         environmentId: dto.environmentId,
