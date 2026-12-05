@@ -1,0 +1,98 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProjectsService } from './projects.service';
+
+describe('ProjectsService', () => {
+  let service: ProjectsService;
+
+  const prismaMock = {
+    project: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      count: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    projectMember: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    user: {
+      findUnique: jest.fn(),
+    },
+    environment: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      delete: jest.fn(),
+    },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProjectsService,
+        { provide: PrismaService, useValue: prismaMock },
+      ],
+    }).compile();
+
+    service = module.get<ProjectsService>(ProjectsService);
+    jest.clearAllMocks();
+  });
+
+  it('creates a project', async () => {
+    const project = { id: 'project-id', name: 'Platform Modernization' };
+    prismaMock.project.create.mockResolvedValue(project);
+
+    await expect(
+      service.create({ name: 'Platform Modernization' }),
+    ).resolves.toEqual(project);
+    expect(prismaMock.project.create).toHaveBeenCalledWith({
+      data: { name: 'Platform Modernization' },
+    });
+  });
+
+  it('returns projects in the requested pagination shape', async () => {
+    const projects = [{ id: 'project-id', name: 'Platform Modernization' }];
+    prismaMock.project.findMany.mockResolvedValue(projects);
+    prismaMock.project.count.mockResolvedValue(1);
+
+    await expect(service.findAll({ page: 2, limit: 5 })).resolves.toEqual({
+      data: projects,
+      total: 1,
+      page: 2,
+      limit: 5,
+    });
+    expect(prismaMock.project.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 5, take: 5 }),
+    );
+  });
+
+  it('throws NotFoundException when the project does not exist', async () => {
+    prismaMock.project.findUnique.mockResolvedValue(null);
+
+    await expect(service.findOne('missing-project')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('rejects adding a user who is already a project member', async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ id: 'project-id' });
+    prismaMock.user.findUnique.mockResolvedValue({ id: 'user-id' });
+    prismaMock.projectMember.findUnique.mockResolvedValue({
+      id: 'membership-id',
+    });
+
+    await expect(
+      service.addMember('project-id', {
+        userId: 'user-id',
+        role: 'DEVOPS',
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(prismaMock.projectMember.create).not.toHaveBeenCalled();
+  });
+});

@@ -9,17 +9,14 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-
 import { ProjectsService } from './projects.service';
-
-import { CreateProjectDto } from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
-import { QueryProjectDto } from './dto/query-project.dto';
-import { AddProjectMemberDto } from './dto/add-project-member.dto';
-import { UpdateProjectMemberDto } from './dto/update-project-member.dto';
+import { AddMemberDto } from './dto/add-member.dto';
 import { CreateEnvironmentDto } from './dto/create-environment.dto';
+import { CreateProjectDto } from './dto/create-project.dto';
+import { QueryProjectDto } from './dto/query-project.dto';
+import { UpdateMemberDto } from './dto/update-member.dto';
+import { UpdateProjectDto } from './dto/update-project.dto';
 
 @ApiTags('Projects')
 @Controller('projects')
@@ -33,13 +30,15 @@ export class ProjectsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all projects with pagination' })
+  @ApiOperation({
+    summary: 'List projects with optional search and pagination',
+  })
   findAll(@Query() query: QueryProjectDto) {
     return this.projectsService.findAll(query);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get a project by ID' })
+  @ApiOperation({ summary: 'Get a project with members and environments' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.projectsService.findOne(id);
   }
@@ -59,14 +58,9 @@ export class ProjectsController {
     return this.projectsService.remove(id);
   }
 
-  // PROJECT MEMBERS
-
   @Post(':id/members')
   @ApiOperation({ summary: 'Add a member to a project' })
-  addMember(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AddProjectMemberDto,
-  ) {
+  addMember(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddMemberDto) {
     return this.projectsService.addMember(id, dto);
   }
 
@@ -75,9 +69,9 @@ export class ProjectsController {
   updateMember(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('userId', ParseUUIDPipe) userId: string,
-    @Body() dto: UpdateProjectMemberDto,
+    @Body() dto: UpdateMemberDto,
   ) {
-    return this.projectsService.updateMember(id, userId, dto.projectRole);
+    return this.projectsService.updateMember(id, userId, dto);
   }
 
   @Delete(':id/members/:userId')
@@ -89,10 +83,8 @@ export class ProjectsController {
     return this.projectsService.removeMember(id, userId);
   }
 
-  // PROJECT ENVIRONMENTS
-
   @Post(':id/environments')
-  @ApiOperation({ summary: 'Create an environment' })
+  @ApiOperation({ summary: 'Create a project environment' })
   createEnvironment(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateEnvironmentDto,
@@ -101,7 +93,7 @@ export class ProjectsController {
   }
 
   @Get(':id/environments')
-  @ApiOperation({ summary: 'Get project environments' })
+  @ApiOperation({ summary: 'List environments for a project' })
   findEnvironments(@Param('id', ParseUUIDPipe) id: string) {
     return this.projectsService.findEnvironments(id);
   }
