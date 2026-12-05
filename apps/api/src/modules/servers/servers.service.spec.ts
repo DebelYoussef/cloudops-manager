@@ -116,4 +116,35 @@ describe('ServersService', () => {
       );
     });
   });
+
+  describe('update', () => {
+    it('should update an existing server', async () => {
+      const server = { id: 'server-1', name: 'Updated Server' };
+      prismaMock.server.findUnique.mockResolvedValue({ id: 'server-1' });
+      prismaMock.server.update.mockResolvedValue(server);
+
+      await expect(
+        service.update('server-1', { name: 'Updated Server' }),
+      ).resolves.toEqual(server);
+      expect(prismaMock.server.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'server-1' },
+          data: { name: 'Updated Server' },
+        }),
+      );
+    });
+  });
+
+  describe('remove', () => {
+    it('should remove an existing server', async () => {
+      const server = { id: 'server-1', name: 'Test Server' };
+      prismaMock.server.findUnique.mockResolvedValue({ id: 'server-1' });
+      prismaMock.server.delete.mockResolvedValue(server);
+
+      await expect(service.remove('server-1')).resolves.toEqual(server);
+      expect(prismaMock.server.delete).toHaveBeenCalledWith({
+        where: { id: 'server-1' },
+      });
+    });
+  });
 });

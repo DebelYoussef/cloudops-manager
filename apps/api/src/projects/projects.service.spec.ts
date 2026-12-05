@@ -80,6 +80,31 @@ describe('ProjectsService', () => {
     );
   });
 
+  it('updates an existing project', async () => {
+    const project = { id: 'project-id', name: 'Updated project' };
+    prismaMock.project.findUnique.mockResolvedValue({ id: 'project-id' });
+    prismaMock.project.update.mockResolvedValue(project);
+
+    await expect(
+      service.update('project-id', { name: 'Updated project' }),
+    ).resolves.toEqual(project);
+    expect(prismaMock.project.update).toHaveBeenCalledWith({
+      where: { id: 'project-id' },
+      data: { name: 'Updated project' },
+    });
+  });
+
+  it('removes an existing project', async () => {
+    const project = { id: 'project-id', name: 'Project' };
+    prismaMock.project.findUnique.mockResolvedValue({ id: 'project-id' });
+    prismaMock.project.delete.mockResolvedValue(project);
+
+    await expect(service.remove('project-id')).resolves.toEqual(project);
+    expect(prismaMock.project.delete).toHaveBeenCalledWith({
+      where: { id: 'project-id' },
+    });
+  });
+
   it('rejects adding a user who is already a project member', async () => {
     prismaMock.project.findUnique.mockResolvedValue({ id: 'project-id' });
     prismaMock.user.findUnique.mockResolvedValue({ id: 'user-id' });
