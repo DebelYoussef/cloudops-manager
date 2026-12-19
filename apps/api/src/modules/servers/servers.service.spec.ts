@@ -4,9 +4,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { QueryServerDto } from './dto/query-server.dto';
 import { ServerStatus } from '../../generated/prisma/enums';
+import { Role } from '../../generated/prisma/enums';
 
 describe('ServersService', () => {
   let service: ServersService;
+  const adminScope = { id: 'admin-id', role: Role.ADMIN, projectIds: [] };
+  const viewerScope = {
+    id: 'viewer-id',
+    role: Role.VIEWER,
+    projectIds: ['project-id'],
+  };
 
   const prismaMock = {
     environment: {
@@ -89,7 +96,7 @@ describe('ServersService', () => {
         limit: 5,
       } as QueryServerDto;
 
-      const result = await service.findAll(query);
+      const result = await service.findAll(query, adminScope);
 
       expect(result).toEqual({
         data: servers,
@@ -102,6 +109,23 @@ describe('ServersService', () => {
         expect.objectContaining({
           skip: 5,
           take: 5,
+        }),
+      );
+    });
+
+    it('limits non-admin results to the user projects', async () => {
+      prismaMock.server.findMany.mockResolvedValue([]);
+      prismaMock.server.count.mockResolvedValue(0);
+
+      await service.findAll({ page: 1, limit: 10 }, viewerScope);
+
+      expect(prismaMock.server.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            environment: {
+              is: { projectId: { in: ['project-id'] } },
+            },
+          },
         }),
       );
     });

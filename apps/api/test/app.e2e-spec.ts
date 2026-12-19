@@ -8,6 +8,8 @@ describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
+    process.env.JWT_SECRET ??=
+      'test-only-secret-that-is-long-enough-for-jwt-signing';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -20,7 +22,11 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/')
       .expect(200)
-      .expect('Hello World!');
+      .expect('CloudOps Manager API is running');
+  });
+
+  it('rejects unauthenticated access to project routes', () => {
+    return request(app.getHttpServer()).get('/projects').expect(401);
   });
 
   afterEach(async () => {
