@@ -7,7 +7,7 @@ import { AppService } from './app.service';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { NotificationsModule } from './notifications/notifications.module';
-import { ProjectsModule } from './modules/projects/projects.module';
+import { ProjectsModule } from './projects/projects.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { ServersModule } from './modules/servers/servers.module';
 

@@ -99,4 +99,47 @@ describe('ApplicationsService', () => {
       NotFoundException,
     );
   });
+
+  it('should update an existing application', async () => {
+    const application = {
+      id: 'app-id',
+      name: 'Nginx',
+      version: '1.26',
+      serverId: 'server-id',
+    };
+    prismaMock.application.findUnique.mockResolvedValue({
+      id: 'app-id',
+      name: 'Nginx',
+      version: '1.25',
+      serverId: 'server-id',
+    });
+    prismaMock.application.update.mockResolvedValue(application);
+
+    await expect(
+      service.update('app-id', { version: '1.26' }),
+    ).resolves.toEqual(application);
+    expect(prismaMock.application.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'app-id' },
+        data: { version: '1.26' },
+      }),
+    );
+  });
+
+  it('should remove an existing application', async () => {
+    prismaMock.application.findUnique.mockResolvedValue({
+      id: 'app-id',
+      name: 'Nginx',
+      version: '1.25',
+      serverId: 'server-id',
+    });
+    prismaMock.application.delete.mockResolvedValue({ id: 'app-id' });
+
+    await expect(service.remove('app-id')).resolves.toEqual({
+      message: 'Application deleted successfully',
+    });
+    expect(prismaMock.application.delete).toHaveBeenCalledWith({
+      where: { id: 'app-id' },
+    });
+  });
 });

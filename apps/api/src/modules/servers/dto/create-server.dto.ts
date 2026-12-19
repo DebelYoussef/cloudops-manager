@@ -8,6 +8,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { ServerStatus } from '../../../generated/prisma/enums';
 
 export class CreateServerDto {
   @ApiProperty({ example: 'Production Server' })
@@ -44,10 +45,9 @@ export class CreateServerDto {
   @IsIP()
   ipAddress: string;
 
-  @ApiProperty({ example: 'ONLINE' })
-  @IsString()
-  @IsNotEmpty()
-  status: string;
+  @ApiProperty({ enum: ServerStatus, example: 'ONLINE' })
+  @IsEnum(ServerStatus)
+  status: ServerStatus;
 
   @ApiProperty({ example: 'UUID_ENVIRONMENT' })
   @IsUUID()
