@@ -10,6 +10,9 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser, ProjectAccess, Roles } from '../auth/auth.decorators';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { Role } from '../generated/prisma/enums';
 import { AlertsService } from './alerts.service';
 import { CreateAlertRuleDto } from './dto/create-alert-rule.dto';
 import { UpdateAlertRuleDto } from './dto/update-alert-rule.dto';
@@ -21,6 +24,12 @@ export class AlertRulesController {
   constructor(private readonly service: AlertsService) {}
 
   @Post()
+  @Roles(Role.ADMIN, Role.DEVOPS)
+  @ProjectAccess({
+    resource: 'server',
+    source: 'body',
+    field: 'serverId',
+  })
   @ApiOperation({ summary: 'Create an alert rule' })
   create(@Body() dto: CreateAlertRuleDto) {
     return this.service.createRule(dto);
@@ -30,17 +39,23 @@ export class AlertRulesController {
   @ApiOperation({
     summary: 'List alert rules (filters: server, severity, isActive)',
   })
-  list(@Query() q: QueryAlertRulesDto) {
-    return this.service.findRules(q);
+  list(@Query() q: QueryAlertRulesDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.findRules(q, user);
   }
 
   @Get(':id')
+  @ProjectAccess({ resource: 'alertRule' })
   @ApiOperation({ summary: 'Get an alert rule' })
   one(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.findRule(id);
   }
 
   @Patch(':id')
+  @Roles(Role.ADMIN, Role.DEVOPS)
+  @ProjectAccess({
+    resource: 'alertRule',
+    alsoBody: { resource: 'server', field: 'serverId' },
+  })
   @ApiOperation({ summary: 'Update an alert rule' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -50,6 +65,8 @@ export class AlertRulesController {
   }
 
   @Delete(':id')
+  @Roles(Role.ADMIN, Role.DEVOPS)
+  @ProjectAccess({ resource: 'alertRule' })
   @ApiOperation({ summary: 'Delete an alert rule' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.removeRule(id);

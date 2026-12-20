@@ -5,6 +5,8 @@ import { UpdateAlertRuleDto } from './dto/update-alert-rule.dto';
 import { QueryAlertRulesDto } from './dto/query-alert-rule.dto';
 import { QueryIncidentsDto } from './dto/query-incidents.dto';
 import { IncidentStatus, Prisma } from '../generated/prisma/client';
+import { Role } from '../generated/prisma/enums';
+import { ProjectScopeUser } from '../auth/auth.types';
 
 @Injectable()
 export class AlertsService {
@@ -16,7 +18,7 @@ export class AlertsService {
     return this.prisma.alertRule.create({ data: dto });
   }
 
-  async findRules(q: QueryAlertRulesDto) {
+  async findRules(q: QueryAlertRulesDto, user: ProjectScopeUser) {
     const page = q.page ?? 1;
     const limit = q.limit ?? 20;
 
@@ -24,6 +26,15 @@ export class AlertsService {
     if (q.serverId) where.serverId = q.serverId;
     if (q.severity) where.severity = q.severity;
     if (q.isActive !== undefined) where.isActive = q.isActive;
+    if (user.role !== Role.ADMIN) {
+      where.server = {
+        is: {
+          environment: {
+            is: { projectId: { in: user.projectIds } },
+          },
+        },
+      };
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.alertRule.findMany({
@@ -55,7 +66,7 @@ export class AlertsService {
   }
 
   // ---------- Incidents ----------
-  async findIncidents(q: QueryIncidentsDto) {
+  async findIncidents(q: QueryIncidentsDto, user: ProjectScopeUser) {
     const page = q.page ?? 1;
     const limit = q.limit ?? 20;
 
@@ -63,6 +74,15 @@ export class AlertsService {
     if (q.status) where.status = q.status;
     if (q.severity) where.severity = q.severity;
     if (q.serverId) where.serverId = q.serverId;
+    if (user.role !== Role.ADMIN) {
+      where.server = {
+        is: {
+          environment: {
+            is: { projectId: { in: user.projectIds } },
+          },
+        },
+      };
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.incident.findMany({

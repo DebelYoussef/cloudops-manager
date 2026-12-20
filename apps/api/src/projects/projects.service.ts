@@ -4,7 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { Role } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProjectScopeUser } from '../auth/auth.types';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreateEnvironmentDto } from './dto/create-environment.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -28,11 +30,14 @@ export class ProjectsService {
     });
   }
 
-  async findAll(query: QueryProjectDto) {
+  async findAll(query: QueryProjectDto, user: ProjectScopeUser) {
     const { q, status, page, limit } = query;
     const where: Prisma.ProjectWhereInput = {
       ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}),
       ...(status ? { status } : {}),
+      ...(user.role !== Role.ADMIN
+        ? { members: { some: { userId: user.id } } }
+        : {}),
     };
 
     const [data, total] = await Promise.all([

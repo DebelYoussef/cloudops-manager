@@ -2,9 +2,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { ApplicationsService } from './applications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { Role } from '../generated/prisma/enums';
 
 describe('ApplicationsService', () => {
   let service: ApplicationsService;
+  const adminScope = { id: 'admin-id', role: Role.ADMIN, projectIds: [] };
+  const viewerScope = {
+    id: 'viewer-id',
+    role: Role.VIEWER,
+    projectIds: ['project-id'],
+  };
 
   const prismaMock = {
     server: {
@@ -79,10 +86,13 @@ describe('ApplicationsService', () => {
     prismaMock.application.findMany.mockResolvedValue([]);
     prismaMock.application.count.mockResolvedValue(0);
 
-    const result = await service.findAll({
-      page: 1,
-      limit: 10,
-    });
+    const result = await service.findAll(
+      {
+        page: 1,
+        limit: 10,
+      },
+      adminScope,
+    );
 
     expect(result).toEqual({
       data: [],
@@ -90,6 +100,27 @@ describe('ApplicationsService', () => {
       page: 1,
       limit: 10,
     });
+  });
+
+  it("limits non-admin application listings to the caller's projects", async () => {
+    prismaMock.application.findMany.mockResolvedValue([]);
+    prismaMock.application.count.mockResolvedValue(0);
+
+    await service.findAll({ page: 1, limit: 10 }, viewerScope);
+
+    expect(prismaMock.application.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          server: {
+            is: {
+              environment: {
+                is: { projectId: { in: ['project-id'] } },
+              },
+            },
+          },
+        },
+      }),
+    );
   });
 
   it('should throw 404 if application does not exist', async () => {

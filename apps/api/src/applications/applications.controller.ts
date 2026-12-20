@@ -11,6 +11,9 @@ import {
 } from '@nestjs/common';
 
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser, ProjectAccess, Roles } from '../auth/auth.decorators';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { Role } from '../generated/prisma/enums';
 
 import { ApplicationsService } from './applications.service';
 import { CreateApplicationDto } from './dto/create-application.dto';
@@ -23,6 +26,8 @@ export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
 
   @Post()
+  @Roles(Role.ADMIN, Role.DEVOPS)
+  @ProjectAccess({ resource: 'server', source: 'body', field: 'serverId' })
   @ApiOperation({ summary: 'Create a new application' })
   create(@Body() dto: CreateApplicationDto) {
     return this.applicationsService.create(dto);
@@ -30,17 +35,23 @@ export class ApplicationsController {
 
   @Get()
   @ApiOperation({ summary: 'Get all applications with filters and pagination' })
-  findAll(@Query() query: QueryApplicationDto) {
-    return this.applicationsService.findAll(query);
+  findAll(
+    @Query() query: QueryApplicationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.applicationsService.findAll(query, user);
   }
 
   @Get(':id')
+  @ProjectAccess({ resource: 'application' })
   @ApiOperation({ summary: 'Get an application by ID' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.applicationsService.findOne(id);
   }
 
   @Patch(':id')
+  @Roles(Role.ADMIN, Role.DEVOPS)
+  @ProjectAccess({ resource: 'application' })
   @ApiOperation({ summary: 'Update an application' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -50,6 +61,8 @@ export class ApplicationsController {
   }
 
   @Delete(':id')
+  @Roles(Role.ADMIN, Role.DEVOPS)
+  @ProjectAccess({ resource: 'application' })
   @ApiOperation({ summary: 'Delete an application' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.applicationsService.remove(id);

@@ -1,10 +1,13 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
+import { Role } from '../generated/prisma/enums';
 import { ProjectsService } from './projects.service';
 
 describe('ProjectsService', () => {
   let service: ProjectsService;
+  const adminScope = { id: 'admin-id', role: Role.ADMIN, projectIds: [] };
+  const viewerScope = { id: 'viewer-id', role: Role.VIEWER, projectIds: [] };
 
   const prismaMock = {
     project: {
@@ -61,7 +64,9 @@ describe('ProjectsService', () => {
     prismaMock.project.findMany.mockResolvedValue(projects);
     prismaMock.project.count.mockResolvedValue(1);
 
-    await expect(service.findAll({ page: 2, limit: 5 })).resolves.toEqual({
+    await expect(
+      service.findAll({ page: 2, limit: 5 }, adminScope),
+    ).resolves.toEqual({
       data: projects,
       total: 1,
       page: 2,
@@ -69,6 +74,19 @@ describe('ProjectsService', () => {
     });
     expect(prismaMock.project.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ skip: 5, take: 5 }),
+    );
+  });
+
+  it("limits non-admin project listings to the caller's memberships", async () => {
+    prismaMock.project.findMany.mockResolvedValue([]);
+    prismaMock.project.count.mockResolvedValue(0);
+
+    await service.findAll({ page: 1, limit: 10 }, viewerScope);
+
+    expect(prismaMock.project.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { members: { some: { userId: 'viewer-id' } } },
+      }),
     );
   });
 

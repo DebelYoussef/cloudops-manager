@@ -3,6 +3,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 import { Prisma } from '../../generated/prisma/client';
+import { Role } from '../../generated/prisma/enums';
+import { ProjectScopeUser } from '../../auth/auth.types';
 
 import { CreateServerDto } from './dto/create-server.dto';
 import { UpdateServerDto } from './dto/update-server.dto';
@@ -39,7 +41,7 @@ export class ServersService {
     });
   }
 
-  async findAll(query: QueryServerDto) {
+  async findAll(query: QueryServerDto, user: ProjectScopeUser) {
     const {
       page = 1,
       limit = 10,
@@ -61,6 +63,9 @@ export class ServersService {
       ...(region && { region }),
       ...(status && { status }),
       ...(environmentId && { environmentId }),
+      ...(user.role !== Role.ADMIN
+        ? { environment: { is: { projectId: { in: user.projectIds } } } }
+        : {}),
     };
 
     const [data, total] = await Promise.all([
