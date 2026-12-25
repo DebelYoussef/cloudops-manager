@@ -37,7 +37,7 @@ async function main() {
   const devops = await prisma.user.create({
     data: { email: 'devops@cloudops.com', passwordHash, firstName: 'Dave', lastName: 'Ops', role: Role.DEVOPS },
   });
-  await prisma.user.create({
+  const viewer = await prisma.user.create({
     data: { email: 'viewer@cloudops.com', passwordHash, firstName: 'Vic', lastName: 'Viewer', role: Role.VIEWER },
   });
 
@@ -55,6 +55,7 @@ async function main() {
     await prisma.projectMember.create({
       data: { userId: devops.id, projectId: project.id, projectRole: 'DEVOPS' },
     });
+    if (i === 0) await prisma.projectMember.create({ data: { userId: viewer.id, projectId: project.id, projectRole: 'VIEWER' } });
     const env = await prisma.environment.create({
       data: { name: EnvType.PROD, projectId: project.id },
     });
