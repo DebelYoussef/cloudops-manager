@@ -3,6 +3,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 import { Prisma } from '../../generated/prisma/client';
+import { Role } from '../../generated/prisma/enums';
+import { ProjectScopeUser } from '../../auth/auth.types';
 
 import { CreateServerDto } from './dto/create-server.dto';
 import { UpdateServerDto } from './dto/update-server.dto';
@@ -29,7 +31,7 @@ export class ServersService {
       ramGb: dto.ramGb,
       storageGb: dto.storageGb,
       ipAddress: dto.ipAddress,
-      status: dto.status as Prisma.ServerUncheckedCreateInput['status'],
+      status: dto.status,
       environmentId: dto.environmentId,
     };
 
@@ -39,7 +41,7 @@ export class ServersService {
     });
   }
 
-  async findAll(query: QueryServerDto) {
+  async findAll(query: QueryServerDto, user: ProjectScopeUser) {
     const {
       page = 1,
       limit = 10,
@@ -59,10 +61,11 @@ export class ServersService {
       }),
       ...(provider && { provider }),
       ...(region && { region }),
-      ...(status && {
-        status: status as Prisma.ServerWhereInput['status'],
-      }),
+      ...(status && { status }),
       ...(environmentId && { environmentId }),
+      ...(user.role !== Role.ADMIN
+        ? { environment: { is: { projectId: { in: user.projectIds } } } }
+        : {}),
     };
 
     const [data, total] = await Promise.all([
@@ -127,7 +130,7 @@ export class ServersService {
       ...(dto.storageGb !== undefined && { storageGb: dto.storageGb }),
       ...(dto.ipAddress !== undefined && { ipAddress: dto.ipAddress }),
       ...(dto.status !== undefined && {
-        status: dto.status as Prisma.ServerUncheckedUpdateInput['status'],
+        status: dto.status,
       }),
       ...(dto.environmentId !== undefined && {
         environmentId: dto.environmentId,

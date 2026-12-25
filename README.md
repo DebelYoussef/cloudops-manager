@@ -29,6 +29,10 @@ Academic project (NestJS / Next.js), 8 weeks, pair or trio.
 - **No password reset** for now
 - Monitoring data is **simulated** (cron-based simulator) and **seed data** is provided
 - Password hashing is mandatory (bcrypt/argon2); rate limiting optional
+- New registrations are read-only viewers; elevated roles are never accepted from public registration.
+- The initial Admin account must be provisioned through a trusted database setup process; this repository does not yet include a user-management endpoint.
+- API access uses a signed HTTP-only cookie; set `JWT_SECRET` to a random value of at least 32 characters and configure `WEB_ORIGIN` for the deployed frontend.
+- Non-admin users can access only projects they belong to; DevOps users can write server, application, alert-rule, and incident data in those projects, while Viewers are read-only.
 - Environments and deployment kept simple (university project)
 - Bonus targeted: CI/CD with GitHub Actions 
 

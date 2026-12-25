@@ -1,14 +1,13 @@
-
-import {
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { CreateApplicationDto } from './dto/create-application.dto';
 import { UpdateApplicationDto } from './dto/update-application.dto';
 import { QueryApplicationDto } from './dto/query-application.dto';
 import { AppStatus } from '../generated/prisma/enums';
+import { Role } from '../generated/prisma/enums';
+import { ProjectScopeUser } from '../auth/auth.types';
+import { Prisma } from '../generated/prisma/client';
 
 @Injectable()
 export class ApplicationsService {
@@ -24,9 +23,7 @@ export class ApplicationsService {
     });
 
     if (!server) {
-      throw new NotFoundException(
-        `Server with ID ${dto.serverId} not found`,
-      );
+      throw new NotFoundException(`Server with ID ${dto.serverId} not found`);
     }
 
     return this.prisma.application.create({
@@ -42,14 +39,14 @@ export class ApplicationsService {
   }
 
   // GET ALL APPLICATIONS WITH FILTERS AND PAGINATION
-  async findAll(query: QueryApplicationDto) {
+  async findAll(query: QueryApplicationDto, user: ProjectScopeUser) {
     const { q, serverId, status } = query;
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const skip = (page - 1) * limit;
 
-    const where = {
+    const where: Prisma.ApplicationWhereInput = {
       ...(serverId ? { serverId } : {}),
       ...(status ? { status: status as AppStatus } : {}),
       ...(q
@@ -57,6 +54,17 @@ export class ApplicationsService {
             name: {
               contains: q,
               mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+      ...(user.role !== Role.ADMIN
+        ? {
+            server: {
+              is: {
+                environment: {
+                  is: { projectId: { in: user.projectIds } },
+                },
+              },
             },
           }
         : {}),
@@ -100,9 +108,7 @@ export class ApplicationsService {
     });
 
     if (!application) {
-      throw new NotFoundException(
-        `Application with ID ${id} not found`,
-      );
+      throw new NotFoundException(`Application with ID ${id} not found`);
     }
 
     return application;
@@ -118,9 +124,7 @@ export class ApplicationsService {
         id,
       },
       data: {
-        ...(dto.version !== undefined
-          ? { version: dto.version }
-          : {}),
+        ...(dto.version !== undefined ? { version: dto.version } : {}),
 
         ...(dto.status !== undefined
           ? { status: dto.status as AppStatus }

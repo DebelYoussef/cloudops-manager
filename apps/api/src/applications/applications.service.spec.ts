@@ -2,9 +2,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { ApplicationsService } from './applications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { Role } from '../generated/prisma/enums';
 
 describe('ApplicationsService', () => {
   let service: ApplicationsService;
+  const adminScope = { id: 'admin-id', role: Role.ADMIN, projectIds: [] };
+  const viewerScope = {
+    id: 'viewer-id',
+    role: Role.VIEWER,
+    projectIds: ['project-id'],
+  };
 
   const prismaMock = {
     server: {
@@ -79,10 +86,13 @@ describe('ApplicationsService', () => {
     prismaMock.application.findMany.mockResolvedValue([]);
     prismaMock.application.count.mockResolvedValue(0);
 
-    const result = await service.findAll({
-      page: 1,
-      limit: 10,
-    });
+    const result = await service.findAll(
+      {
+        page: 1,
+        limit: 10,
+      },
+      adminScope,
+    );
 
     expect(result).toEqual({
       data: [],
@@ -92,11 +102,75 @@ describe('ApplicationsService', () => {
     });
   });
 
+  it("limits non-admin application listings to the caller's projects", async () => {
+    prismaMock.application.findMany.mockResolvedValue([]);
+    prismaMock.application.count.mockResolvedValue(0);
+
+    await service.findAll({ page: 1, limit: 10 }, viewerScope);
+
+    expect(prismaMock.application.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          server: {
+            is: {
+              environment: {
+                is: { projectId: { in: ['project-id'] } },
+              },
+            },
+          },
+        },
+      }),
+    );
+  });
+
   it('should throw 404 if application does not exist', async () => {
     prismaMock.application.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne('unknown-id')).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('should update an existing application', async () => {
+    const application = {
+      id: 'app-id',
+      name: 'Nginx',
+      version: '1.26',
+      serverId: 'server-id',
+    };
+    prismaMock.application.findUnique.mockResolvedValue({
+      id: 'app-id',
+      name: 'Nginx',
+      version: '1.25',
+      serverId: 'server-id',
+    });
+    prismaMock.application.update.mockResolvedValue(application);
+
+    await expect(
+      service.update('app-id', { version: '1.26' }),
+    ).resolves.toEqual(application);
+    expect(prismaMock.application.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'app-id' },
+        data: { version: '1.26' },
+      }),
+    );
+  });
+
+  it('should remove an existing application', async () => {
+    prismaMock.application.findUnique.mockResolvedValue({
+      id: 'app-id',
+      name: 'Nginx',
+      version: '1.25',
+      serverId: 'server-id',
+    });
+    prismaMock.application.delete.mockResolvedValue({ id: 'app-id' });
+
+    await expect(service.remove('app-id')).resolves.toEqual({
+      message: 'Application deleted successfully',
+    });
+    expect(prismaMock.application.delete).toHaveBeenCalledWith({
+      where: { id: 'app-id' },
+    });
   });
 });
