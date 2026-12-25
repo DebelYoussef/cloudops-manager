@@ -2,6 +2,7 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
 import { Role } from '../generated/prisma/enums';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
 import type { AuthUserResponse } from './auth.service';
@@ -24,6 +25,7 @@ describe('AuthService', () => {
     },
   };
   const jwtMock = { signAsync: jest.fn() };
+  const auditMock = { log: jest.fn() };
   let service: AuthService;
 
   beforeEach(() => {
@@ -31,6 +33,7 @@ describe('AuthService', () => {
     service = new AuthService(
       prismaMock as unknown as PrismaService,
       jwtMock as unknown as JwtService,
+      auditMock as unknown as AuditService,
     );
     jwtMock.signAsync.mockResolvedValue('signed-token');
   });
@@ -101,6 +104,9 @@ describe('AuthService', () => {
         password: 'a-secure-password',
       }),
     ).rejects.toThrow(UnauthorizedException);
+    expect(auditMock.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'LOGIN_FAILED' }),
+    );
   });
 
   it('issues a token for an active account with a valid password', async () => {
@@ -130,5 +136,8 @@ describe('AuthService', () => {
       },
       accessToken: 'signed-token',
     });
+    expect(auditMock.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'LOGIN_SUCCESS', userId: 'user-id' }),
+    );
   });
 });
