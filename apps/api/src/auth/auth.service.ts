@@ -6,6 +6,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
 import { Prisma, Role } from '../generated/prisma/client';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -28,6 +29,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly audit: AuditService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResult> {
@@ -83,10 +85,22 @@ export class AuthService {
       !user.isActive ||
       !(await compare(dto.password, user.passwordHash))
     ) {
+      await this.audit.log({
+        action: 'LOGIN_FAILED',
+        entityType: 'User',
+        entityId: user?.id,
+        details: { email },
+      });
       throw new UnauthorizedException('Invalid email or password');
     }
 
     const { id, email: userEmail, firstName, lastName, role } = user;
+    await this.audit.log({
+      action: 'LOGIN_SUCCESS',
+      entityType: 'User',
+      entityId: id,
+      userId: id,
+    });
     return this.createAuthResult({
       id,
       email: userEmail,
