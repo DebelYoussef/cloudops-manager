@@ -12,7 +12,7 @@ jobs:
         working-directory: apps/api
     env:
       DATABASE_URL: postgresql://cloudops:ci_password@localhost:5432/cloudops
-      JWT_SECRET: ci-only-dummy-secret
+      JWT_SECRET: ci-only-dummy-secret-not-used-in-production
     services:
       postgres:
         image: postgres:16-alpine
