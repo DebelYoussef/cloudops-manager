@@ -1,6 +1,7 @@
 import { Controller, Delete, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../auth/auth.decorators';
+import { CurrentUser, Roles } from '../auth/auth.decorators';
+import type { AuthenticatedUser } from '../auth/auth.types';
 import { Role } from '../generated/prisma/enums';
 import { ProjectsService } from './projects.service';
 
@@ -12,7 +13,10 @@ export class EnvironmentsController {
   @Delete(':id')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Delete an environment' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.projectsService.removeEnvironment(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.projectsService.removeEnvironment(id, actor.id);
   }
 }
