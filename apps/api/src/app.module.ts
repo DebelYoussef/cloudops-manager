@@ -15,6 +15,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { ServersModule } from './modules/servers/servers.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ServersModule } from './modules/servers/servers.module';
     ProjectsModule,
     ApplicationsModule,
     ServersModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [
