@@ -14,3 +14,28 @@ describe('AuditService', () => {
     expect(create).toHaveBeenCalled();
   });
 });
+
+describe('AuditService.findAll', () => {
+  it('returns the newest entries first, paginated', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const count = jest.fn().mockResolvedValue(0);
+    const service = new AuditService({
+      auditLog: { findMany, count },
+    } as unknown as PrismaService);
+
+    await expect(service.findAll({ page: 2, limit: 5 })).resolves.toEqual({
+      data: [],
+      total: 0,
+      page: 2,
+      limit: 5,
+      totalPages: 0,
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { createdAt: 'desc' },
+        skip: 5,
+        take: 5,
+      }),
+    );
+  });
+});
