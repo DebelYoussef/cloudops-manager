@@ -29,8 +29,11 @@ export class ApplicationsController {
   @Roles(Role.ADMIN, Role.DEVOPS)
   @ProjectAccess({ resource: 'server', source: 'body', field: 'serverId' })
   @ApiOperation({ summary: 'Create a new application' })
-  create(@Body() dto: CreateApplicationDto) {
-    return this.applicationsService.create(dto);
+  create(
+    @Body() dto: CreateApplicationDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.applicationsService.create(dto, actor.id);
   }
 
   @Get()
@@ -56,15 +59,19 @@ export class ApplicationsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateApplicationDto,
+    @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.applicationsService.update(id, dto);
+    return this.applicationsService.update(id, dto, actor.id);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN, Role.DEVOPS)
   @ProjectAccess({ resource: 'application' })
   @ApiOperation({ summary: 'Delete an application' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.applicationsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.applicationsService.remove(id, actor.id);
   }
 }
