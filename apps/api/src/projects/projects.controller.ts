@@ -29,8 +29,11 @@ export class ProjectsController {
   @Post()
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Create a project' })
-  create(@Body() dto: CreateProjectDto) {
-    return this.projectsService.create(dto);
+  create(
+    @Body() dto: CreateProjectDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.projectsService.create(dto, actor.id);
   }
 
   @Get()
@@ -57,22 +60,30 @@ export class ProjectsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProjectDto,
+    @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.projectsService.update(id, dto);
+    return this.projectsService.update(id, dto, actor.id);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Delete a project' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.projectsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.projectsService.remove(id, actor.id);
   }
 
   @Post(':id/members')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Add a member to a project' })
-  addMember(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddMemberDto) {
-    return this.projectsService.addMember(id, dto);
+  addMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddMemberDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.projectsService.addMember(id, dto, actor.id);
   }
 
   @Patch(':id/members/:userId')
@@ -82,8 +93,9 @@ export class ProjectsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: UpdateMemberDto,
+    @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.projectsService.updateMember(id, userId, dto);
+    return this.projectsService.updateMember(id, userId, dto, actor.id);
   }
 
   @Delete(':id/members/:userId')
@@ -92,8 +104,9 @@ export class ProjectsController {
   removeMember(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.projectsService.removeMember(id, userId);
+    return this.projectsService.removeMember(id, userId, actor.id);
   }
 
   @Post(':id/environments')
@@ -102,8 +115,9 @@ export class ProjectsController {
   createEnvironment(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateEnvironmentDto,
+    @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.projectsService.createEnvironment(id, dto);
+    return this.projectsService.createEnvironment(id, dto, actor.id);
   }
 
   @Get(':id/environments')

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { Role } from '../generated/prisma/enums';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectScopeUser } from '../auth/auth.types';
 import { AddMemberDto } from './dto/add-member.dto';
@@ -16,18 +17,46 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
-  create(dto: CreateProjectDto) {
-    return this.prisma.project.create({
-      data: {
-        name: dto.name,
-        ...(dto.description !== undefined
-          ? { description: dto.description }
-          : {}),
-        ...(dto.status !== undefined ? { status: dto.status } : {}),
-      },
+  // Records the action only once the write has succeeded.
+  private async audited<T extends { id: string }>(
+    userId: string,
+    action: string,
+    entityType: string,
+    write: PromiseLike<T>,
+    details?: Prisma.InputJsonObject,
+  ): Promise<T> {
+    const result = await write;
+    await this.audit.log({
+      action,
+      entityType,
+      entityId: result.id,
+      userId,
+      details,
     });
+    return result;
+  }
+
+  create(dto: CreateProjectDto, actorId: string) {
+    return this.audited(
+      actorId,
+      'PROJECT_CREATED',
+      'Project',
+      this.prisma.project.create({
+        data: {
+          name: dto.name,
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+        },
+      }),
+      { name: dto.name },
+    );
   }
 
   async findAll(query: QueryProjectDto, user: ProjectScopeUser) {
@@ -83,27 +112,38 @@ export class ProjectsService {
     return project;
   }
 
-  async update(id: string, dto: UpdateProjectDto) {
+  async update(id: string, dto: UpdateProjectDto, actorId: string) {
     await this.ensureProjectExists(id);
 
-    return this.prisma.project.update({
-      where: { id },
-      data: {
-        ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.description !== undefined
-          ? { description: dto.description }
-          : {}),
-        ...(dto.status !== undefined ? { status: dto.status } : {}),
-      },
-    });
+    return this.audited(
+      actorId,
+      'PROJECT_UPDATED',
+      'Project',
+      this.prisma.project.update({
+        where: { id },
+        data: {
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+        },
+      }),
+      { fields: Object.keys(dto) },
+    );
   }
 
-  async remove(id: string) {
+  async remove(id: string, actorId: string) {
     await this.ensureProjectExists(id);
-    return this.prisma.project.delete({ where: { id } });
+    return this.audited(
+      actorId,
+      'PROJECT_DELETED',
+      'Project',
+      this.prisma.project.delete({ where: { id } }),
+    );
   }
 
-  async addMember(projectId: string, dto: AddMemberDto) {
+  async addMember(projectId: string, dto: AddMemberDto, actorId: string) {
     await this.ensureProjectExists(projectId);
 
     const user = await this.prisma.user.findUnique({
@@ -124,26 +164,32 @@ export class ProjectsService {
     }
 
     try {
-      return await this.prisma.projectMember.create({
-        data: {
-          userId: dto.userId,
-          projectId,
-          projectRole: dto.role,
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              email: true,
-              firstName: true,
-              lastName: true,
-              role: true,
-              isActive: true,
-              createdAt: true,
+      return await this.audited(
+        actorId,
+        'MEMBER_ADDED',
+        'ProjectMember',
+        this.prisma.projectMember.create({
+          data: {
+            userId: dto.userId,
+            projectId,
+            projectRole: dto.role,
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+                role: true,
+                isActive: true,
+                createdAt: true,
+              },
             },
           },
-        },
-      });
+        }),
+        { projectId, memberId: dto.userId, role: dto.role },
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -155,7 +201,12 @@ export class ProjectsService {
     }
   }
 
-  async updateMember(projectId: string, userId: string, dto: UpdateMemberDto) {
+  async updateMember(
+    projectId: string,
+    userId: string,
+    dto: UpdateMemberDto,
+    actorId: string,
+  ) {
     await this.ensureProjectExists(projectId);
     const member = await this.prisma.projectMember.findUnique({
       where: { userId_projectId: { userId, projectId } },
@@ -165,13 +216,19 @@ export class ProjectsService {
       throw new NotFoundException('Project member not found');
     }
 
-    return this.prisma.projectMember.update({
-      where: { id: member.id },
-      data: { projectRole: dto.role },
-    });
+    return this.audited(
+      actorId,
+      'MEMBER_UPDATED',
+      'ProjectMember',
+      this.prisma.projectMember.update({
+        where: { id: member.id },
+        data: { projectRole: dto.role },
+      }),
+      { projectId, memberId: userId, role: dto.role },
+    );
   }
 
-  async removeMember(projectId: string, userId: string) {
+  async removeMember(projectId: string, userId: string, actorId: string) {
     await this.ensureProjectExists(projectId);
     const member = await this.prisma.projectMember.findUnique({
       where: { userId_projectId: { userId, projectId } },
@@ -181,10 +238,20 @@ export class ProjectsService {
       throw new NotFoundException('Project member not found');
     }
 
-    return this.prisma.projectMember.delete({ where: { id: member.id } });
+    return this.audited(
+      actorId,
+      'MEMBER_REMOVED',
+      'ProjectMember',
+      this.prisma.projectMember.delete({ where: { id: member.id } }),
+      { projectId, memberId: userId },
+    );
   }
 
-  async createEnvironment(projectId: string, dto: CreateEnvironmentDto) {
+  async createEnvironment(
+    projectId: string,
+    dto: CreateEnvironmentDto,
+    actorId: string,
+  ) {
     await this.ensureProjectExists(projectId);
     const name = dto.name;
     const existing = await this.prisma.environment.findUnique({
@@ -197,9 +264,15 @@ export class ProjectsService {
     }
 
     try {
-      return await this.prisma.environment.create({
-        data: { projectId, name },
-      });
+      return await this.audited(
+        actorId,
+        'ENVIRONMENT_CREATED',
+        'Environment',
+        this.prisma.environment.create({
+          data: { projectId, name },
+        }),
+        { projectId, name },
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -220,7 +293,7 @@ export class ProjectsService {
     });
   }
 
-  async removeEnvironment(environmentId: string) {
+  async removeEnvironment(environmentId: string, actorId: string) {
     const environment = await this.prisma.environment.findUnique({
       where: { id: environmentId },
       select: { id: true },
@@ -231,7 +304,12 @@ export class ProjectsService {
       );
     }
 
-    return this.prisma.environment.delete({ where: { id: environmentId } });
+    return this.audited(
+      actorId,
+      'ENVIRONMENT_DELETED',
+      'Environment',
+      this.prisma.environment.delete({ where: { id: environmentId } }),
+    );
   }
 
   private async ensureProjectExists(id: string) {

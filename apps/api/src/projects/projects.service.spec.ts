@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../generated/prisma/enums';
 import { ProjectsService } from './projects.service';
@@ -35,11 +36,14 @@ describe('ProjectsService', () => {
     },
   };
 
+  const auditMock = { log: jest.fn() };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProjectsService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: AuditService, useValue: auditMock },
       ],
     }).compile();
 
@@ -52,11 +56,17 @@ describe('ProjectsService', () => {
     prismaMock.project.create.mockResolvedValue(project);
 
     await expect(
-      service.create({ name: 'Platform Modernization' }),
+      service.create({ name: 'Platform Modernization' }, 'admin-id'),
     ).resolves.toEqual(project);
     expect(prismaMock.project.create).toHaveBeenCalledWith({
       data: { name: 'Platform Modernization' },
     });
+    expect(auditMock.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'PROJECT_CREATED',
+        userId: 'admin-id',
+      }),
+    );
   });
 
   it('returns projects in the requested pagination shape', async () => {
@@ -104,7 +114,7 @@ describe('ProjectsService', () => {
     prismaMock.project.update.mockResolvedValue(project);
 
     await expect(
-      service.update('project-id', { name: 'Updated project' }),
+      service.update('project-id', { name: 'Updated project' }, 'admin-id'),
     ).resolves.toEqual(project);
     expect(prismaMock.project.update).toHaveBeenCalledWith({
       where: { id: 'project-id' },
@@ -117,7 +127,9 @@ describe('ProjectsService', () => {
     prismaMock.project.findUnique.mockResolvedValue({ id: 'project-id' });
     prismaMock.project.delete.mockResolvedValue(project);
 
-    await expect(service.remove('project-id')).resolves.toEqual(project);
+    await expect(service.remove('project-id', 'admin-id')).resolves.toEqual(
+      project,
+    );
     expect(prismaMock.project.delete).toHaveBeenCalledWith({
       where: { id: 'project-id' },
     });
@@ -131,10 +143,14 @@ describe('ProjectsService', () => {
     });
 
     await expect(
-      service.addMember('project-id', {
-        userId: 'user-id',
-        role: 'DEVOPS',
-      }),
+      service.addMember(
+        'project-id',
+        {
+          userId: 'user-id',
+          role: 'DEVOPS',
+        },
+        'admin-id',
+      ),
     ).rejects.toThrow(ConflictException);
     expect(prismaMock.projectMember.create).not.toHaveBeenCalled();
   });
