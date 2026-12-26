@@ -48,7 +48,10 @@ export class IncidentsController {
   @Roles(Role.ADMIN, Role.DEVOPS)
   @ProjectAccess({ resource: 'incident' })
   @ApiOperation({ summary: 'Resolve an incident' })
-  resolve(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.resolve(id);
+  resolve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.resolve(id, user.id);
   }
 }

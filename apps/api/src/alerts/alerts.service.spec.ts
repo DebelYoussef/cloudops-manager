@@ -1,16 +1,20 @@
 import { Test } from '@nestjs/testing';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../generated/prisma/enums';
 import { AlertsService } from './alerts.service';
 
 describe('AlertsService', () => {
   let service: AlertsService;
+  const auditMock = { log: jest.fn() };
   const prismaMock = {
     alertRule: {
       findMany: jest.fn(),
       count: jest.fn(),
     },
     incident: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
     },
@@ -26,10 +30,25 @@ describe('AlertsService', () => {
       providers: [
         AlertsService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: AuditService, useValue: auditMock },
       ],
     }).compile();
     service = mod.get(AlertsService);
     jest.clearAllMocks();
+  });
+
+  it('records who resolved an incident', async () => {
+    prismaMock.incident.findUnique.mockResolvedValue({ id: 'incident-id' });
+    prismaMock.incident.update.mockResolvedValue({ id: 'incident-id' });
+
+    await service.resolve('incident-id', 'admin-id');
+
+    expect(auditMock.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'INCIDENT_RESOLVED',
+        userId: 'admin-id',
+      }),
+    );
   });
 
   it('should be defined', () => {

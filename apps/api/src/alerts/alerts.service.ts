@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAlertRuleDto } from './dto/create-alert-rule.dto';
 import { UpdateAlertRuleDto } from './dto/update-alert-rule.dto';
@@ -10,12 +11,40 @@ import { ProjectScopeUser } from '../auth/auth.types';
 
 @Injectable()
 export class AlertsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // Records the action only once the write has succeeded.
+  private async audited<T extends { id: string }>(
+    userId: string | undefined,
+    action: string,
+    entityType: string,
+    write: PromiseLike<T>,
+    details?: Prisma.InputJsonObject,
+  ): Promise<T> {
+    const result = await write;
+    await this.audit.log({
+      action,
+      entityType,
+      entityId: result.id,
+      userId,
+      details,
+    });
+    return result;
+  }
 
   // ---------- Rules ----------
-  async createRule(dto: CreateAlertRuleDto) {
+  async createRule(dto: CreateAlertRuleDto, actorId: string) {
     if (dto.serverId) await this.assertServer(dto.serverId);
-    return this.prisma.alertRule.create({ data: dto });
+    return this.audited(
+      actorId,
+      'ALERT_RULE_CREATED',
+      'AlertRule',
+      this.prisma.alertRule.create({ data: dto }),
+      { name: dto.name, serverId: dto.serverId ?? null },
+    );
   }
 
   async findRules(q: QueryAlertRulesDto, user: ProjectScopeUser) {
@@ -54,15 +83,26 @@ export class AlertsService {
     return rule;
   }
 
-  async updateRule(id: string, dto: UpdateAlertRuleDto) {
+  async updateRule(id: string, dto: UpdateAlertRuleDto, actorId: string) {
     await this.findRule(id);
     if (dto.serverId) await this.assertServer(dto.serverId);
-    return this.prisma.alertRule.update({ where: { id }, data: dto });
+    return this.audited(
+      actorId,
+      'ALERT_RULE_UPDATED',
+      'AlertRule',
+      this.prisma.alertRule.update({ where: { id }, data: dto }),
+      { fields: Object.keys(dto) },
+    );
   }
 
-  async removeRule(id: string) {
+  async removeRule(id: string, actorId: string) {
     await this.findRule(id);
-    return this.prisma.alertRule.delete({ where: { id } });
+    return this.audited(
+      actorId,
+      'ALERT_RULE_DELETED',
+      'AlertRule',
+      this.prisma.alertRule.delete({ where: { id } }),
+    );
   }
 
   // ---------- Incidents ----------
@@ -109,15 +149,25 @@ export class AlertsService {
       acknowledgedAt: new Date(),
     };
     if (userId) data.acknowledgedById = userId;
-    return this.prisma.incident.update({ where: { id }, data });
+    return this.audited(
+      userId,
+      'INCIDENT_ACKNOWLEDGED',
+      'Incident',
+      this.prisma.incident.update({ where: { id }, data }),
+    );
   }
 
-  async resolve(id: string) {
+  async resolve(id: string, actorId: string) {
     await this.findIncident(id);
-    return this.prisma.incident.update({
-      where: { id },
-      data: { status: IncidentStatus.RESOLVED, resolvedAt: new Date() },
-    });
+    return this.audited(
+      actorId,
+      'INCIDENT_RESOLVED',
+      'Incident',
+      this.prisma.incident.update({
+        where: { id },
+        data: { status: IncidentStatus.RESOLVED, resolvedAt: new Date() },
+      }),
+    );
   }
 
   private async assertServer(id: string) {

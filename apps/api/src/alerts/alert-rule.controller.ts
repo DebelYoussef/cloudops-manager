@@ -31,8 +31,11 @@ export class AlertRulesController {
     field: 'serverId',
   })
   @ApiOperation({ summary: 'Create an alert rule' })
-  create(@Body() dto: CreateAlertRuleDto) {
-    return this.service.createRule(dto);
+  create(
+    @Body() dto: CreateAlertRuleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.createRule(dto, user.id);
   }
 
   @Get()
@@ -60,15 +63,19 @@ export class AlertRulesController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAlertRuleDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.service.updateRule(id, dto);
+    return this.service.updateRule(id, dto, user.id);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN, Role.DEVOPS)
   @ProjectAccess({ resource: 'alertRule' })
   @ApiOperation({ summary: 'Delete an alert rule' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.removeRule(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.removeRule(id, user.id);
   }
 }
