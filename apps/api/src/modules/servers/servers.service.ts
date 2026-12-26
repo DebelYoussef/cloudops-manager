@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
+import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
 import { Prisma } from '../../generated/prisma/client';
@@ -12,9 +13,31 @@ import { QueryServerDto } from './dto/query-server.dto';
 
 @Injectable()
 export class ServersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
-  async create(dto: CreateServerDto) {
+  // Records the action only once the write has succeeded.
+  private async audited<T extends { id: string }>(
+    userId: string,
+    action: string,
+    entityType: string,
+    write: PromiseLike<T>,
+    details?: Prisma.InputJsonObject,
+  ): Promise<T> {
+    const result = await write;
+    await this.audit.log({
+      action,
+      entityType,
+      entityId: result.id,
+      userId,
+      details,
+    });
+    return result;
+  }
+
+  async create(dto: CreateServerDto, actorId: string) {
     const environment = await this.prisma.environment.findUnique({
       where: { id: dto.environmentId },
     });
@@ -35,10 +58,16 @@ export class ServersService {
       environmentId: dto.environmentId,
     };
 
-    return this.prisma.server.create({
-      data,
-      include: { environment: true },
-    });
+    return this.audited(
+      actorId,
+      'SERVER_CREATED',
+      'Server',
+      this.prisma.server.create({
+        data,
+        include: { environment: true },
+      }),
+      { name: dto.name, environmentId: dto.environmentId },
+    );
   }
 
   async findAll(query: QueryServerDto, user: ProjectScopeUser) {
@@ -108,7 +137,7 @@ export class ServersService {
     return server;
   }
 
-  async update(id: string, dto: UpdateServerDto) {
+  async update(id: string, dto: UpdateServerDto, actorId: string) {
     await this.findOne(id);
 
     if (dto.environmentId) {
@@ -137,20 +166,31 @@ export class ServersService {
       }),
     };
 
-    return this.prisma.server.update({
-      where: { id },
-      data,
-      include: {
-        environment: true,
-      },
-    });
+    return this.audited(
+      actorId,
+      'SERVER_UPDATED',
+      'Server',
+      this.prisma.server.update({
+        where: { id },
+        data,
+        include: {
+          environment: true,
+        },
+      }),
+      { fields: Object.keys(dto) },
+    );
   }
 
-  async remove(id: string) {
+  async remove(id: string, actorId: string) {
     await this.findOne(id);
 
-    return this.prisma.server.delete({
-      where: { id },
-    });
+    return this.audited(
+      actorId,
+      'SERVER_DELETED',
+      'Server',
+      this.prisma.server.delete({
+        where: { id },
+      }),
+    );
   }
 }

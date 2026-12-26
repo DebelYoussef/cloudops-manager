@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { ServersService } from './servers.service';
+import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { QueryServerDto } from './dto/query-server.dto';
@@ -14,6 +15,8 @@ describe('ServersService', () => {
     role: Role.VIEWER,
     projectIds: ['project-id'],
   };
+
+  const auditMock = { log: jest.fn() };
 
   const prismaMock = {
     environment: {
@@ -32,7 +35,10 @@ describe('ServersService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    service = new ServersService(prismaMock as unknown as PrismaService);
+    service = new ServersService(
+      prismaMock as unknown as PrismaService,
+      auditMock as unknown as AuditService,
+    );
   });
 
   describe('create', () => {
@@ -58,7 +64,7 @@ describe('ServersService', () => {
         environmentId: 'env-1',
       };
 
-      const result = await service.create(dto);
+      const result = await service.create(dto, 'admin-id');
 
       expect(result).toEqual({
         id: 'server-1',
@@ -75,7 +81,9 @@ describe('ServersService', () => {
         environmentId: 'unknown',
       } as CreateServerDto;
 
-      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
+      await expect(service.create(dto, 'admin-id')).rejects.toThrow(
+        NotFoundException,
+      );
 
       expect(prismaMock.server.create).not.toHaveBeenCalled();
     });
@@ -148,7 +156,7 @@ describe('ServersService', () => {
       prismaMock.server.update.mockResolvedValue(server);
 
       await expect(
-        service.update('server-1', { name: 'Updated Server' }),
+        service.update('server-1', { name: 'Updated Server' }, 'admin-id'),
       ).resolves.toEqual(server);
       expect(prismaMock.server.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -165,7 +173,15 @@ describe('ServersService', () => {
       prismaMock.server.findUnique.mockResolvedValue({ id: 'server-1' });
       prismaMock.server.delete.mockResolvedValue(server);
 
-      await expect(service.remove('server-1')).resolves.toEqual(server);
+      await expect(service.remove('server-1', 'admin-id')).resolves.toEqual(
+        server,
+      );
+      expect(auditMock.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'SERVER_DELETED',
+          userId: 'admin-id',
+        }),
+      );
       expect(prismaMock.server.delete).toHaveBeenCalledWith({
         where: { id: 'server-1' },
       });

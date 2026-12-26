@@ -32,8 +32,11 @@ export class ServersController {
     field: 'environmentId',
   })
   @ApiOperation({ summary: 'Create a server' })
-  create(@Body() dto: CreateServerDto) {
-    return this.serversService.create(dto);
+  create(
+    @Body() dto: CreateServerDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.serversService.create(dto, actor.id);
   }
 
   @Get()
@@ -59,15 +62,22 @@ export class ServersController {
     alsoBody: { resource: 'environment', field: 'environmentId' },
   })
   @ApiOperation({ summary: 'Update a server' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateServerDto) {
-    return this.serversService.update(id, dto);
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateServerDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.serversService.update(id, dto, actor.id);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN, Role.DEVOPS)
   @ProjectAccess({ resource: 'server' })
   @ApiOperation({ summary: 'Delete a server' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.serversService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.serversService.remove(id, actor.id);
   }
 }

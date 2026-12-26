@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { CreateApplicationDto } from './dto/create-application.dto';
@@ -11,10 +12,32 @@ import { Prisma } from '../generated/prisma/client';
 
 @Injectable()
 export class ApplicationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // Records the action only once the write has succeeded.
+  private async audited<T extends { id: string }>(
+    userId: string,
+    action: string,
+    entityType: string,
+    write: PromiseLike<T>,
+    details?: Prisma.InputJsonObject,
+  ): Promise<T> {
+    const result = await write;
+    await this.audit.log({
+      action,
+      entityType,
+      entityId: result.id,
+      userId,
+      details,
+    });
+    return result;
+  }
 
   // CREATE APPLICATION
-  async create(dto: CreateApplicationDto) {
+  async create(dto: CreateApplicationDto, actorId: string) {
     // Check if the server exists
     const server = await this.prisma.server.findUnique({
       where: {
@@ -26,16 +49,22 @@ export class ApplicationsService {
       throw new NotFoundException(`Server with ID ${dto.serverId} not found`);
     }
 
-    return this.prisma.application.create({
-      data: {
-        name: dto.name,
-        version: dto.version,
-        serverId: dto.serverId,
-      },
-      include: {
-        server: true,
-      },
-    });
+    return this.audited(
+      actorId,
+      'APPLICATION_CREATED',
+      'Application',
+      this.prisma.application.create({
+        data: {
+          name: dto.name,
+          version: dto.version,
+          serverId: dto.serverId,
+        },
+        include: {
+          server: true,
+        },
+      }),
+      { name: dto.name, version: dto.version, serverId: dto.serverId },
+    );
   }
 
   // GET ALL APPLICATIONS WITH FILTERS AND PAGINATION
@@ -115,37 +144,48 @@ export class ApplicationsService {
   }
 
   // UPDATE APPLICATION
-  async update(id: string, dto: UpdateApplicationDto) {
+  async update(id: string, dto: UpdateApplicationDto, actorId: string) {
     // Check if application exists
     await this.findOne(id);
 
-    return this.prisma.application.update({
-      where: {
-        id,
-      },
-      data: {
-        ...(dto.version !== undefined ? { version: dto.version } : {}),
+    return this.audited(
+      actorId,
+      'APPLICATION_UPDATED',
+      'Application',
+      this.prisma.application.update({
+        where: {
+          id,
+        },
+        data: {
+          ...(dto.version !== undefined ? { version: dto.version } : {}),
 
-        ...(dto.status !== undefined
-          ? { status: dto.status as AppStatus }
-          : {}),
-      },
-      include: {
-        server: true,
-      },
-    });
+          ...(dto.status !== undefined
+            ? { status: dto.status as AppStatus }
+            : {}),
+        },
+        include: {
+          server: true,
+        },
+      }),
+      { fields: Object.keys(dto) },
+    );
   }
 
   // DELETE APPLICATION
-  async remove(id: string) {
+  async remove(id: string, actorId: string) {
     // Check if application exists
     await this.findOne(id);
 
-    await this.prisma.application.delete({
-      where: {
-        id,
-      },
-    });
+    await this.audited(
+      actorId,
+      'APPLICATION_DELETED',
+      'Application',
+      this.prisma.application.delete({
+        where: {
+          id,
+        },
+      }),
+    );
 
     return {
       message: 'Application deleted successfully',

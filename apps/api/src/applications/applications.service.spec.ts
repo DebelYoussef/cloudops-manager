@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { ApplicationsService } from './applications.service';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../generated/prisma/enums';
 
@@ -12,6 +13,8 @@ describe('ApplicationsService', () => {
     role: Role.VIEWER,
     projectIds: ['project-id'],
   };
+
+  const auditMock = { log: jest.fn() };
 
   const prismaMock = {
     server: {
@@ -31,6 +34,7 @@ describe('ApplicationsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ApplicationsService,
+        { provide: AuditService, useValue: auditMock },
         {
           provide: PrismaService,
           useValue: prismaMock,
@@ -58,11 +62,14 @@ describe('ApplicationsService', () => {
 
     prismaMock.application.create.mockResolvedValue(application);
 
-    const result = await service.create({
-      name: 'Nginx',
-      version: '1.25',
-      serverId: 'server-id',
-    });
+    const result = await service.create(
+      {
+        name: 'Nginx',
+        version: '1.25',
+        serverId: 'server-id',
+      },
+      'admin-id',
+    );
 
     expect(result).toEqual(application);
     expect(prismaMock.server.findUnique).toHaveBeenCalled();
@@ -72,11 +79,14 @@ describe('ApplicationsService', () => {
     prismaMock.server.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.create({
-        name: 'Nginx',
-        version: '1.25',
-        serverId: 'server-id',
-      }),
+      service.create(
+        {
+          name: 'Nginx',
+          version: '1.25',
+          serverId: 'server-id',
+        },
+        'admin-id',
+      ),
     ).rejects.toThrow(NotFoundException);
 
     expect(prismaMock.application.create).not.toHaveBeenCalled();
@@ -147,7 +157,7 @@ describe('ApplicationsService', () => {
     prismaMock.application.update.mockResolvedValue(application);
 
     await expect(
-      service.update('app-id', { version: '1.26' }),
+      service.update('app-id', { version: '1.26' }, 'admin-id'),
     ).resolves.toEqual(application);
     expect(prismaMock.application.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -166,9 +176,15 @@ describe('ApplicationsService', () => {
     });
     prismaMock.application.delete.mockResolvedValue({ id: 'app-id' });
 
-    await expect(service.remove('app-id')).resolves.toEqual({
+    await expect(service.remove('app-id', 'admin-id')).resolves.toEqual({
       message: 'Application deleted successfully',
     });
+    expect(auditMock.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'APPLICATION_DELETED',
+        userId: 'admin-id',
+      }),
+    );
     expect(prismaMock.application.delete).toHaveBeenCalledWith({
       where: { id: 'app-id' },
     });
