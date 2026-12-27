@@ -30,7 +30,7 @@ Academic project (NestJS / Next.js), 8 weeks, pair or trio, graded out of 20.
 - Monitoring data is **simulated** (cron-based simulator) and **seed data** is provided
 - Password hashing is mandatory (bcrypt/argon2); rate limiting optional
 - New registrations are read-only viewers; elevated roles are never accepted from public registration.
-- The initial Admin account must be provisioned through a trusted database setup process; this repository does not yet include a user-management endpoint.
+- The first Admin account comes from the seed (demo) or a trusted database setup; Admins then manage users through `/api/v1/users`.
 - API access uses a signed HTTP-only cookie; set `JWT_SECRET` to a random value of at least 32 characters and configure `WEB_ORIGIN` for the deployed frontend.
 - Non-admin users can access only projects they belong to; DevOps users can write server, application, alert-rule, and incident data in those projects, while Viewers are read-only.
 - Environments and deployment kept simple (university project)
@@ -40,11 +40,11 @@ Academic project (NestJS / Next.js), 8 weeks, pair or trio, graded out of 20.
 
 ```
 Browser -> Nginx -> Next.js (:3000)
-                 -> NestJS API (:4000, /api/v1) -> PostgreSQL (volume)
+                 -> NestJS API (:3001, /api/v1) -> PostgreSQL (volume)
 Metrics simulator (cron in the API) -> Metric -> alert check -> Incident -> Notification
 ```
 
-Docker Compose services: `nginx`, `web`, `api`, `db`.
+Docker Compose services: `web`, `api`, `db`. The `nginx` reverse proxy is planned, not yet added.
 
 ### Backend modules
 
@@ -72,7 +72,7 @@ Docker Compose services: `nginx`, `web`, `api`, `db`.
 - **DevOps:** manage servers, applications and alerts
 - **Viewer:** read-only
 
-Detailed role/permission matrix: to be written in `docs/`.
+See the [role matrix](docs/ROLE_MATRIX.md), [ERD](docs/ERD.md) and [login sequence](docs/LOGIN_SEQUENCE.md).
 
 ### Frontend routes
 
@@ -145,17 +145,41 @@ GitHub link, deployed or demonstrable application on a VM, Docker files, install
 
 ## Getting started
 
-_To be completed in week 7 (prerequisites, `.env` setup, `docker compose up`, default seed accounts)._
+Prerequisites: Git and Docker with Compose. Node.js is only needed for local development and tests.
 
-## Run the database
-
-1. Copy `.env.example` to `.env` and adjust the values.
-2. Start PostgreSQL:
+1. Copy `.env.example` to `.env`. Set `JWT_SECRET` to a random value of at least 32 characters.
+2. Build and start everything (database migrations run automatically):
    ```bash
-   docker compose up -d db
+   docker compose up -d --build
    ```
-3. Check that it is healthy: `docker compose ps`
-4. Stop it: `docker compose down` (data is kept in the `pgdata` volume).
-   Reset everything: `docker compose down -v`.
+3. Load the demo data. **This erases all existing data.**
+   ```bash
+   docker compose exec api npm run seed
+   ```
 
-After pulling new code: `cd apps/api && npm install && npx prisma generate`.
+| Service | URL |
+|---|---|
+| Web | http://localhost:3000/login |
+| API | http://localhost:3001/api/v1 |
+| Swagger | http://localhost:3001/api/docs |
+| PostgreSQL | localhost:5434 |
+
+Demo accounts (password `Password123!`, local use only): `admin@cloudops.com`, `devops@cloudops.com`, `viewer@cloudops.com`.
+
+Stop with `docker compose down` (data is kept). `docker compose down -v` also **deletes the database**.
+
+## Local development
+
+Start the database with `docker compose up -d db`, and create `apps/api/.env` with `DATABASE_URL` (port 5434) and `JWT_SECRET`.
+
+```bash
+cd apps/api
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npm run start:dev
+```
+
+In a second terminal: `cd apps/web && npm ci && npm run dev`.
+
+Tests (in `apps/api`): `npm test` and `npm run test:e2e`.
