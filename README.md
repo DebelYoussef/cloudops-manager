@@ -44,7 +44,7 @@ Browser -> Nginx -> Next.js (:3000)
 Metrics simulator (cron in the API) -> Metric -> alert check -> Incident -> Notification
 ```
 
-Docker Compose services: `web`, `api`, `db`. The `nginx` reverse proxy is planned, not yet added.
+Docker Compose services: `web`, `api`, `db`. `nginx` is the single entry point (port 8080).
 
 ### Backend modules
 
@@ -159,9 +159,9 @@ Prerequisites: Git and Docker with Compose. Node.js is only needed for local dev
 
 | Service | URL |
 |---|---|
-| Web | http://localhost:3000/login |
-| API | http://localhost:3001/api/v1 |
-| Swagger | http://localhost:3001/api/docs |
+| Web | http://localhost:8080/login |
+| API | http://localhost:8080/api/v1 |
+| Swagger | http://localhost:8080/api/docs |
 | PostgreSQL | localhost:5434 |
 
 Demo accounts (password `Password123!`, local use only): `admin@cloudops.com`, `devops@cloudops.com`, `viewer@cloudops.com`.
