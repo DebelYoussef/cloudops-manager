@@ -39,3 +39,25 @@ describe('AuditService.findAll', () => {
     );
   });
 });
+
+describe('AuditService date filter', () => {
+  it('includes the whole "to" day', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new AuditService({
+      auditLog: { findMany, count: jest.fn().mockResolvedValue(0) },
+    } as unknown as PrismaService);
+
+    await service.findAll({ page: 1, limit: 10, to: '2026-12-26' });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          createdAt: {
+            gte: undefined,
+            lte: new Date('2026-12-26T23:59:59.999Z'),
+          },
+        }) as object,
+      }),
+    );
+  });
+});

@@ -37,3 +37,52 @@ describe('UsersService', () => {
     await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
   });
 });
+
+describe('UsersService create and deactivate', () => {
+  const prisma = {
+    user: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+  };
+  const audit = { log: jest.fn() };
+  const service = new UsersService(
+    prisma as unknown as PrismaService,
+    audit as unknown as AuditService,
+  );
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('creates a viewer with a hashed password', async () => {
+    prisma.user.create.mockResolvedValue({ id: 'new-id' });
+
+    await service.create(
+      {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email: 'ADA@example.com',
+        password: 'a-secure-password',
+      },
+      'admin-id',
+    );
+
+    expect(prisma.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: 'ada@example.com',
+          role: 'VIEWER',
+        }) as object,
+      }),
+    );
+    expect(JSON.stringify(prisma.user.create.mock.calls)).not.toContain(
+      'a-secure-password',
+    );
+  });
+
+  it('deactivates instead of deleting', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'user-id' });
+
+    await service.deactivate('user-id', 'admin-id');
+
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { role: undefined, isActive: false } }),
+    );
+  });
+});
