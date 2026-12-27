@@ -22,7 +22,17 @@ export class AuditService {
     const where: Prisma.AuditLogWhereInput = {
       action: query.action,
       entityType: query.entityType,
+      userId: query.userId,
     };
+    if (query.from || query.to) {
+      // A date without a time in "to" includes that whole day (UTC).
+      const to =
+        query.to?.length === 10 ? `${query.to}T23:59:59.999Z` : query.to;
+      where.createdAt = {
+        gte: query.from ? new Date(query.from) : undefined,
+        lte: to ? new Date(to) : undefined,
+      };
+    }
     const [data, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,

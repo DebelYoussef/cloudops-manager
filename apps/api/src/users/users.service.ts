@@ -3,11 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { hash } from 'bcrypt';
 import { AuditService } from '../audit/audit.service';
 import { buildPaginated, toSkipTake } from '../common/pagination/paginate';
 import { Prisma } from '../generated/prisma/client';
 import { Role } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -33,7 +35,7 @@ export class UsersService {
     const contains = query.q
       ? { contains: query.q, mode: 'insensitive' as const }
       : undefined;
-    const where: Prisma.UserWhereInput = contains
+    const search: Prisma.UserWhereInput = contains
       ? {
           OR: [
             { email: contains },
@@ -42,6 +44,7 @@ export class UsersService {
           ],
         }
       : {};
+    const where: Prisma.UserWhereInput = { ...search, role: query.role };
 
     const [data, total] = await Promise.all([
       this.prisma.user.findMany({
@@ -62,6 +65,33 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException(`User ${id} not found`);
     return user;
+  }
+
+  async create(dto: CreateUserDto, actorId: string) {
+    // A duplicate email is turned into a 409 by the global exception filter.
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email.trim().toLowerCase(),
+        firstName: dto.firstName.trim(),
+        lastName: dto.lastName.trim(),
+        passwordHash: await hash(dto.password, 12),
+        role: dto.role ?? Role.VIEWER,
+      },
+      select: userSelect,
+    });
+    await this.audit.log({
+      action: 'USER_CREATED',
+      entityType: 'User',
+      entityId: user.id,
+      userId: actorId,
+      details: { email: user.email, role: user.role },
+    });
+    return user;
+  }
+
+  // Keeps the account and its history; it can no longer sign in.
+  deactivate(id: string, actorId: string) {
+    return this.update(id, { isActive: false }, actorId);
   }
 
   async update(id: string, dto: UpdateUserDto, actorId: string) {
