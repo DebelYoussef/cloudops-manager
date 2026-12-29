@@ -47,4 +47,11 @@ describe('MonitoringService', () => {
     const res = await service.availability('s1');
     expect(res.availabilityPercent).toBe(100);
   });
+    it('computes availability from 15-second samples', async () => {
+    prisma.server.findUnique.mockResolvedValue({ id: 's1', status: 'ONLINE' });
+    prisma.metric.count.mockResolvedValue(2880);
+    prisma.metric.findFirst.mockResolvedValue(null);
+    const res = await service.availability('s1');
+    expect(res.availabilityPercent).toBe(50);
+  });
 });

@@ -90,19 +90,22 @@ async function main() {
     });
   }
 
-  // 24 h de métriques (1 point toutes les 5 min par serveur)
+    // 24 h de métriques (1 point toutes les 15 s par serveur, comme le simulateur)
   const now = Date.now();
   const metrics: { serverId: string; cpuUsage: number; ramUsage: number; timestamp: Date }[] = [];
   for (const s of servers) {
     let cpu = 30;
     let ram = 50;
-    for (let t = 288; t >= 0; t--) {
-      cpu = Math.min(100, Math.max(1, cpu + (Math.random() - 0.5) * 10));
-      ram = Math.min(100, Math.max(1, ram + (Math.random() - 0.5) * 4));
-      metrics.push({ serverId: s.id, cpuUsage: cpu, ramUsage: ram, timestamp: new Date(now - t * 300_000) });
+    for (let t = 5760; t >= 0; t--) {
+      cpu = Math.min(100, Math.max(1, cpu + (Math.random() - 0.5) * 10 + (35 - cpu) * 0.1));
+      ram = Math.min(100, Math.max(1, ram + (Math.random() - 0.5) * 4 + (55 - ram) * 0.05));
+      metrics.push({ serverId: s.id, cpuUsage: cpu, ramUsage: ram, timestamp: new Date(now - t * 15_000) });
     }
   }
-  await prisma.metric.createMany({ data: metrics });
+  // insertion par lots pour éviter une requête trop volumineuse
+  for (let i = 0; i < metrics.length; i += 5000) {
+    await prisma.metric.createMany({ data: metrics.slice(i, i + 5000) });
+  }
 
   // 2 règles d'alerte
   const cpuRule = await prisma.alertRule.create({
