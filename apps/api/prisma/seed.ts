@@ -90,7 +90,7 @@ async function main() {
     });
   }
 
-    // 24 h de métriques (1 point toutes les 15 s par serveur, comme le simulateur)
+  
   const now = Date.now();
   const metrics: { serverId: string; cpuUsage: number; ramUsage: number; timestamp: Date }[] = [];
   for (const s of servers) {
