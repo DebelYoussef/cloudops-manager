@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ServerStatus } from '../generated/prisma/client';
-import { AlertEvaluationService } from './../alerts/alert-evaluation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MonitoringService } from './monitoring.service';
 
@@ -18,7 +17,6 @@ export class MetricsSimulatorService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly monitoring: MonitoringService,
-    private readonly evaluator: AlertEvaluationService,
     private readonly config: ConfigService,
   ) {}
 
@@ -44,12 +42,11 @@ export class MetricsSimulatorService {
           continue;
         }
         const { cpu, ram } = this.next(s.id);
-        const metric = await this.monitoring.create({
+        await this.monitoring.create({
           serverId: s.id,
           cpuUsage: cpu,
           ramUsage: ram,
         });
-        await this.evaluator.evaluate(metric);
       }
     } catch (e) {
       this.logger.error('Simulation tick failed', e as Error);

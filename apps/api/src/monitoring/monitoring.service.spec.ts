@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { AlertEvaluationService } from '../alerts/alert-evaluation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MonitoringService } from './monitoring.service';
 
@@ -14,6 +15,7 @@ describe('MonitoringService', () => {
       findFirst: jest.fn(),
     },
   };
+  const alertEvaluation = { evaluate: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -21,6 +23,7 @@ describe('MonitoringService', () => {
       providers: [
         MonitoringService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AlertEvaluationService, useValue: alertEvaluation },
       ],
     }).compile();
     service = mod.get(MonitoringService);
@@ -35,9 +38,11 @@ describe('MonitoringService', () => {
 
   it('creates a metric for an existing server', async () => {
     prisma.server.findUnique.mockResolvedValue({ id: 's1' });
-    prisma.metric.create.mockResolvedValue({ id: 'm1' });
+    const metric = { id: 'm1' };
+    prisma.metric.create.mockResolvedValue(metric);
     await service.create({ serverId: 's1', cpuUsage: 10, ramUsage: 20 });
     expect(prisma.metric.create).toHaveBeenCalled();
+    expect(alertEvaluation.evaluate).toHaveBeenCalledWith(metric);
   });
 
   it('caps availability at 100%', async () => {

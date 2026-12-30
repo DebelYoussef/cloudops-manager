@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AppWindow,
   Cloud,
   FolderKanban,
   LayoutDashboard,
+  LogOut,
   Server,
   ShieldAlert,
 } from "lucide-react";
+import { useState } from "react";
+import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -22,6 +25,25 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    setLogoutError("");
+
+    try {
+      await apiFetch<{ message: string }>("/auth/logout", { method: "POST" });
+      router.replace("/login");
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error ? error.message : "Unable to sign out.",
+      );
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <aside className="border-b bg-sidebar text-sidebar-foreground md:w-60 md:shrink-0 md:border-b-0 md:border-r">
@@ -48,7 +70,21 @@ export function Sidebar() {
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <LogOut className="size-4" />
+          {loggingOut ? "Signing out…" : "Sign out"}
+        </button>
       </nav>
+      {logoutError && (
+        <p role="alert" className="px-3 pb-3 text-sm text-red-600">
+          {logoutError}
+        </p>
+      )}
     </aside>
   );
 }

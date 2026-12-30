@@ -147,6 +147,20 @@ describe('ServersService', () => {
         NotFoundException,
       );
     });
+
+    it('omits nested applications when requested for a viewer', async () => {
+      prismaMock.server.findUnique.mockResolvedValue({
+        id: 'server-1',
+        environment: { id: 'environment-1' },
+      });
+
+      await service.findOne('server-1', false);
+
+      expect(prismaMock.server.findUnique).toHaveBeenCalledWith({
+        where: { id: 'server-1' },
+        include: { environment: true },
+      });
+    });
   });
 
   describe('update', () => {

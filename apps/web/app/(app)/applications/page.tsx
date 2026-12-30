@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { apiFetch } from "@/lib/api";
+import { useCurrentUser } from "@/lib/use-current-user";
 
 type Application = {
   id: string;
@@ -22,11 +23,14 @@ type PaginatedResponse<T> = {
 };
 
 export default function ApplicationsPage() {
+  const { user, loading: roleLoading, error: roleError } = useCurrentUser();
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (roleLoading || !user) return;
+
     let active = true;
 
     async function loadApplications() {
@@ -57,7 +61,39 @@ export default function ApplicationsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [roleLoading, user]);
+
+  if (roleLoading) {
+    return (
+      <div>
+        <PageHeader
+          title="Applications"
+          description="Applications deployed on your servers."
+        />
+        <p role="status" className="text-sm text-muted-foreground">
+          Checking your access…
+        </p>
+      </div>
+    );
+  }
+
+  if (roleError || !user) {
+    return (
+      <div>
+        <PageHeader
+          title="Applications"
+          description="Applications deployed on your servers."
+        />
+        <p
+          role="alert"
+          className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600"
+        >
+          Unable to verify your role:{" "}
+          {roleError || "Your user profile is unavailable."}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div>

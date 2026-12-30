@@ -51,8 +51,11 @@ export class ServersController {
   @Get(':id')
   @ProjectAccess({ resource: 'server' })
   @ApiOperation({ summary: 'Get a server by ID' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.serversService.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.serversService.findOne(id, user.role !== Role.VIEWER);
   }
 
   @Patch(':id')

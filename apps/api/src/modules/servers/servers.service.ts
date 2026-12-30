@@ -121,12 +121,12 @@ export class ServersService {
     };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, includeApplications = true) {
     const server = await this.prisma.server.findUnique({
       where: { id },
       include: {
         environment: true,
-        applications: true,
+        ...(includeApplications ? { applications: true } : {}),
       },
     });
 

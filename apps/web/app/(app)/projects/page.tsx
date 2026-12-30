@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useCurrentUser } from "@/lib/use-current-user";
 
 type ProjectStatus = "ACTIVE" | "ARCHIVED";
 
@@ -39,6 +40,8 @@ const emptyForm = {
 };
 
 export default function ProjectsPage() {
+  const { user, loading: roleLoading, error: roleError } = useCurrentUser();
+  const canManageProjects = !roleLoading && user?.role === "ADMIN";
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -136,6 +139,7 @@ export default function ProjectsPage() {
   }
 
   function openCreateModal() {
+    if (!canManageProjects) return;
     setEditingProject(null);
     setForm(emptyForm);
     setError("");
@@ -143,6 +147,7 @@ export default function ProjectsPage() {
   }
 
   function openEditModal(project: Project) {
+    if (!canManageProjects) return;
     setEditingProject(project);
 
     setForm({
@@ -159,6 +164,7 @@ export default function ProjectsPage() {
     e: React.FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
+    if (!canManageProjects) return;
 
     if (!form.name.trim()) {
       setError("Project name is required.");
@@ -204,6 +210,7 @@ export default function ProjectsPage() {
   }
 
   async function handleDelete(project: Project) {
+    if (!canManageProjects) return;
     const confirmed = window.confirm(
       `Are you sure you want to delete "${project.name}"?`
     );
@@ -256,14 +263,25 @@ export default function ProjectsPage() {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
-        >
-          <Plus size={18} />
-          Add Project
-        </button>
+        {canManageProjects && (
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            <Plus size={18} />
+            Add Project
+          </button>
+        )}
       </div>
+
+      {roleError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600"
+        >
+          Unable to verify your role: {roleError}
+        </p>
+      )}
 
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -365,16 +383,18 @@ export default function ProjectsPage() {
                 <th className="px-5 py-4 font-medium">Description</th>
                 <th className="px-5 py-4 font-medium">Status</th>
                 <th className="px-5 py-4 font-medium">Created</th>
-                <th className="px-5 py-4 text-right font-medium">
-                  Actions
-                </th>
+                {canManageProjects && (
+                  <th className="px-5 py-4 text-right font-medium">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
 
             <tbody className="divide-y">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="p-10 text-center">
+                  <td colSpan={canManageProjects ? 5 : 4} className="p-10 text-center">
                     <RefreshCw
                       className="mx-auto animate-spin text-primary"
                       size={24}
@@ -387,7 +407,7 @@ export default function ProjectsPage() {
                 </tr>
               ) : projects.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-10 text-center">
+                  <td colSpan={canManageProjects ? 5 : 4} className="p-10 text-center">
                     <FolderKanban
                       className="mx-auto text-muted-foreground"
                       size={32}
@@ -440,28 +460,30 @@ export default function ProjectsPage() {
                       ).toLocaleDateString()}
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => openEditModal(project)}
-                          title="Edit project"
-                          aria-label={`Edit ${project.name}`}
-                          className="rounded-md p-2 hover:bg-muted"
-                        >
-                          <Pencil size={16} />
-                        </button>
+                    {canManageProjects && (
+                      <td className="px-5 py-4">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => openEditModal(project)}
+                            title="Edit project"
+                            aria-label={`Edit ${project.name}`}
+                            className="rounded-md p-2 hover:bg-muted"
+                          >
+                            <Pencil size={16} />
+                          </button>
 
-                        <button
-                          onClick={() => void handleDelete(project)}
-                          disabled={deletingId === project.id}
-                          title="Delete project"
-                          aria-label={`Delete ${project.name}`}
-                          className="rounded-md p-2 text-red-500 hover:bg-red-500/10 disabled:opacity-50"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
+                          <button
+                            onClick={() => void handleDelete(project)}
+                            disabled={deletingId === project.id}
+                            title="Delete project"
+                            aria-label={`Delete ${project.name}`}
+                            className="rounded-md p-2 text-red-500 hover:bg-red-500/10 disabled:opacity-50"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -504,7 +526,7 @@ export default function ProjectsPage() {
       </div>
 
       {/* Create / Edit modal */}
-      {modalOpen && (
+      {modalOpen && canManageProjects && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-lg rounded-xl border bg-background shadow-xl">
             <div className="flex items-center justify-between border-b p-5">

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
 import { apiFetch } from "@/lib/api";
+import { useCurrentUser } from "@/lib/use-current-user";
 
 type ServerStatus = "ONLINE" | "OFFLINE" | "MAINTENANCE";
 
@@ -80,6 +81,9 @@ const statusStyles: Record<ServerStatus, string> = {
 };
 
 export default function ServersPage() {
+  const { user, loading: roleLoading, error: roleError } = useCurrentUser();
+  const canManageServers =
+    !roleLoading && (user?.role === "ADMIN" || user?.role === "DEVOPS");
   const [servers, setServers] = useState<Server[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [environments, setEnvironments] = useState<Environment[]>([]);
@@ -199,6 +203,7 @@ export default function ServersPage() {
   );
 
   function openCreateModal() {
+    if (!canManageServers) return;
     setEditingServer(null);
     setForm({
       ...emptyForm,
@@ -208,6 +213,7 @@ export default function ServersPage() {
   }
 
   function openEditModal(server: Server) {
+    if (!canManageServers) return;
     setEditingServer(server);
     setForm({
       name: server.name,
@@ -235,6 +241,7 @@ export default function ServersPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canManageServers) return;
     setSaving(true);
     setError("");
 
@@ -277,7 +284,7 @@ export default function ServersPage() {
   }
 
   async function handleDelete() {
-    if (!deleteTarget) return;
+    if (!canManageServers || !deleteTarget) return;
 
     setSaving(true);
     setError("");
@@ -321,6 +328,15 @@ export default function ServersPage() {
         title="Servers"
         description="Manage your infrastructure servers and monitor their status."
       />
+
+      {roleError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          Unable to verify your role: {roleError}
+        </p>
+      )}
 
       {error && (
         <div
@@ -453,14 +469,16 @@ export default function ServersPage() {
             Reset filters
           </button>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            disabled={environments.length === 0}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            + Add server
-          </button>
+          {canManageServers && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              disabled={environments.length === 0}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              + Add server
+            </button>
+          )}
         </div>
 
         {environments.length === 0 && (
@@ -510,7 +528,11 @@ export default function ServersPage() {
                   <th className="px-4 py-3 font-medium">Resources</th>
                   <th className="px-4 py-3 font-medium">Environment</th>
                   <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  {canManageServers && (
+                    <th className="px-4 py-3 text-right font-medium">
+                      Actions
+                    </th>
+                  )}
                 </tr>
               </thead>
 
@@ -555,24 +577,26 @@ export default function ServersPage() {
                       </span>
                     </td>
 
-                    <td className="px-4 py-4">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(server)}
-                          className="rounded-md border px-3 py-1.5 hover:bg-muted"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(server)}
-                          className="rounded-md border border-red-200 px-3 py-1.5 text-red-600 hover:bg-red-50"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+                    {canManageServers && (
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(server)}
+                            className="rounded-md border px-3 py-1.5 hover:bg-muted"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(server)}
+                            className="rounded-md border border-red-200 px-3 py-1.5 text-red-600 hover:bg-red-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -608,7 +632,7 @@ export default function ServersPage() {
       </div>
 
       {/* Create / Edit modal */}
-      {modalOpen && (
+      {modalOpen && canManageServers && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
           <div className="my-8 w-full max-w-2xl rounded-xl bg-background p-6 shadow-xl">
             <div className="mb-5 flex items-center justify-between">
@@ -792,7 +816,7 @@ export default function ServersPage() {
       )}
 
       {/* Delete confirmation */}
-      {deleteTarget && (
+      {deleteTarget && canManageServers && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-xl bg-background p-6 shadow-xl">
             <h2 className="text-lg font-semibold">Delete server?</h2>

@@ -29,6 +29,8 @@ export default function DashboardPage() {
   const [applicationCount, setApplicationCount] = useState<number | null>(
     null,
   );
+  const [applicationLoading, setApplicationLoading] = useState(true);
+  const [applicationError, setApplicationError] = useState("");
   const [recentProjects, setRecentProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,10 +40,9 @@ export default function DashboardPage() {
 
     async function loadDashboard() {
       try {
-        const [projects, servers, applications, recent] = await Promise.all([
+        const [projects, servers, recent] = await Promise.all([
           apiFetch<PaginatedResponse<Project>>("/projects?limit=1"),
           apiFetch<PaginatedResponse<unknown>>("/servers?limit=1"),
-          apiFetch<PaginatedResponse<unknown>>("/applications?limit=1"),
           apiFetch<PaginatedResponse<Project>>("/projects?limit=5"),
         ]);
 
@@ -49,7 +50,6 @@ export default function DashboardPage() {
 
         setProjectCount(projects.total);
         setServerCount(servers.total);
-        setApplicationCount(applications.total);
         setRecentProjects(recent.data);
       } catch (err) {
         if (active) {
@@ -66,6 +66,33 @@ export default function DashboardPage() {
 
     void loadDashboard();
 
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadApplicationCount() {
+      try {
+        const applications =
+          await apiFetch<PaginatedResponse<unknown>>("/applications?limit=1");
+        if (active) setApplicationCount(applications.total);
+      } catch (err) {
+        if (active) {
+          setApplicationError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load the application count.",
+          );
+        }
+      } finally {
+        if (active) setApplicationLoading(false);
+      }
+    }
+
+    void loadApplicationCount();
     return () => {
       active = false;
     };
@@ -109,6 +136,14 @@ export default function DashboardPage() {
           {error}
         </p>
       )}
+      {applicationError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600"
+        >
+          {applicationError}
+        </p>
+      )}
 
       <section
         aria-label="Infrastructure totals"
@@ -124,7 +159,13 @@ export default function DashboardPage() {
               <div>
                 <p className="text-sm text-muted-foreground">{title}</p>
                 <p className="mt-2 text-3xl font-bold">
-                  {loading ? "Loading..." : total}
+                  {title === "Total applications"
+                    ? applicationLoading
+                      ? "Loading..."
+                      : total
+                    : loading
+                      ? "Loading..."
+                      : total}
                 </p>
               </div>
               <Icon className="text-primary" size={28} aria-hidden="true" />

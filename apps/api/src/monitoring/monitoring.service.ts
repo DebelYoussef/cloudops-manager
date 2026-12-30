@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { AlertEvaluationService } from '../alerts/alert-evaluation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMetricDto } from './dto/create-metric.dto';
 import { QueryMetricsDto } from './dto/query-metrics.dto';
@@ -7,7 +8,10 @@ const SAMPLE_INTERVAL_S = 15;
 
 @Injectable()
 export class MonitoringService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly alertEvaluation: AlertEvaluationService,
+  ) {}
 
   private async assertServer(id: string) {
     const server = await this.prisma.server.findUnique({ where: { id } });
@@ -17,7 +21,7 @@ export class MonitoringService {
 
   async create(dto: CreateMetricDto) {
     await this.assertServer(dto.serverId);
-    return this.prisma.metric.create({
+    const metric = await this.prisma.metric.create({
       data: {
         serverId: dto.serverId,
         cpuUsage: dto.cpuUsage,
@@ -25,6 +29,8 @@ export class MonitoringService {
         timestamp: dto.timestamp ?? new Date(),
       },
     });
+    await this.alertEvaluation.evaluate(metric);
+    return metric;
   }
 
   async findByServer(serverId: string, q: QueryMetricsDto) {

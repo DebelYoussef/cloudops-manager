@@ -22,5 +22,11 @@ sequenceDiagram
     end
 ```
 
+Metrics submitted through `POST /api/v1/metrics` follow the same save-and-evaluate
+path as simulator metrics. A partial unique index on `(ruleId, serverId)` for
+`OPEN` and `ACKNOWLEDGED` incidents makes concurrent evaluation safe; the
+migration checks for existing duplicates and stops with an error if any need
+resolution before it can be applied.
+
 The simulator also switches servers between ONLINE and OFFLINE at random.
 Metrics older than 7 days are purged every hour.
