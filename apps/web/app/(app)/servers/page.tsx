@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { apiFetch } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -540,7 +541,12 @@ export default function ServersPage() {
                 {servers.map((server) => (
                   <tr key={server.id} className="hover:bg-muted/30">
                     <td className="px-4 py-4">
-                      <p className="font-medium">{server.name}</p>
+                      <Link
+                        href={`/servers/${server.id}`}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {server.name}
+                      </Link>
                       <p className="text-xs text-muted-foreground">
                         {server.ipAddress}
                       </p>

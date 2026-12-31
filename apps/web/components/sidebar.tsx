@@ -10,6 +10,7 @@ import {
   LogOut,
   Server,
   ShieldAlert,
+  User,
 } from "lucide-react";
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/servers", label: "Servers", icon: Server },
   { href: "/applications", label: "Applications", icon: AppWindow },
   { href: "/alerts", label: "Alerts", icon: ShieldAlert },
+  { href: "/profile", label: "Profile", icon: User },
 ];
 
 export function Sidebar() {

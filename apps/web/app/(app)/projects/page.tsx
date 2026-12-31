@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Plus,
   Search,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-current-user";
+import { ProjectManagement } from "./project-management";
 
 type ProjectStatus = "ACTIVE" | "ARCHIVED";
 
@@ -58,6 +59,8 @@ export default function ProjectsPage() {
 
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [expandedManagementProjectId, setExpandedManagementProjectId] =
+    useState<string | null>(null);
 
   const limit = 10;
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -424,67 +427,92 @@ export default function ProjectsPage() {
                 </tr>
               ) : (
                 projects.map((project) => (
-                  <tr
-                    key={project.id}
-                    className="transition-colors hover:bg-muted/30"
-                  >
-                    <td className="px-5 py-4">
-                      <div className="font-medium">
-                        {project.name}
-                      </div>
-
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {project.id.slice(0, 8)}
-                      </div>
-                    </td>
-
-                    <td className="max-w-xs truncate px-5 py-4 text-muted-foreground">
-                      {project.description || "No description"}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                          project.status === "ACTIVE"
-                            ? "bg-green-500/10 text-green-600"
-                            : "bg-gray-500/10 text-gray-500"
-                        }`}
-                      >
-                        {project.status}
-                      </span>
-                    </td>
-
-                    <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
-                      {new Date(
-                        project.createdAt
-                      ).toLocaleDateString()}
-                    </td>
-
-                    {canManageProjects && (
+                  <Fragment key={project.id}>
+                    <tr className="transition-colors hover:bg-muted/30">
                       <td className="px-5 py-4">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => openEditModal(project)}
-                            title="Edit project"
-                            aria-label={`Edit ${project.name}`}
-                            className="rounded-md p-2 hover:bg-muted"
-                          >
-                            <Pencil size={16} />
-                          </button>
-
-                          <button
-                            onClick={() => void handleDelete(project)}
-                            disabled={deletingId === project.id}
-                            title="Delete project"
-                            aria-label={`Delete ${project.name}`}
-                            className="rounded-md p-2 text-red-500 hover:bg-red-500/10 disabled:opacity-50"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                        <div className="font-medium">{project.name}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {project.id.slice(0, 8)}
                         </div>
                       </td>
-                    )}
-                  </tr>
+
+                      <td className="max-w-xs truncate px-5 py-4 text-muted-foreground">
+                        {project.description || "No description"}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            project.status === "ACTIVE"
+                              ? "bg-green-500/10 text-green-600"
+                              : "bg-gray-500/10 text-gray-500"
+                          }`}
+                        >
+                          {project.status}
+                        </span>
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+                        {new Date(project.createdAt).toLocaleDateString()}
+                      </td>
+
+                      {canManageProjects && (
+                        <td className="px-5 py-4">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button
+                              onClick={() => openEditModal(project)}
+                              title="Edit project"
+                              aria-label={`Edit ${project.name}`}
+                              className="rounded-md p-2 hover:bg-muted"
+                            >
+                              <Pencil size={16} />
+                            </button>
+
+                            <button
+                              onClick={() => void handleDelete(project)}
+                              disabled={deletingId === project.id}
+                              title="Delete project"
+                              aria-label={`Delete ${project.name}`}
+                              className="rounded-md p-2 text-red-500 hover:bg-red-500/10 disabled:opacity-50"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+
+                            <button
+                              type="button"
+                              aria-expanded={
+                                expandedManagementProjectId === project.id
+                              }
+                              aria-controls={`project-management-${project.id}`}
+                              onClick={() =>
+                                setExpandedManagementProjectId((current) =>
+                                  current === project.id ? null : project.id,
+                                )
+                              }
+                              className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+                            >
+                              {expandedManagementProjectId === project.id
+                                ? "Close"
+                                : "Members & environments"}
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+
+                    {canManageProjects &&
+                      expandedManagementProjectId === project.id && (
+                        <tr>
+                          <td
+                            id={`project-management-${project.id}`}
+                            colSpan={5}
+                            className="border-t bg-muted/10 p-0"
+                          >
+                            <ProjectManagement projectId={project.id} />
+                          </td>
+                        </tr>
+                      )}
+                  </Fragment>
                 ))
               )}
             </tbody>
